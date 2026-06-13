@@ -3,7 +3,11 @@ import { Text, View } from "react-native";
 
 import { TombolAjukanIzin } from "@/components/beranda/TombolAjukanIzin";
 
-export function HeaderIzin() {
+type HeaderIzinProps = {
+  onAjukanIzin: () => void;
+};
+
+export function HeaderIzin({ onAjukanIzin }: HeaderIzinProps) {
   return (
     <View className="rounded-2xl bg-[#1A3C6E] p-5">
       <Text className="text-[18px] font-bold text-white">Pengajuan Izin</Text>
@@ -15,6 +19,7 @@ export function HeaderIzin() {
         <TombolAjukanIzin
           icon={<PlusCircle color="#3F3320" size={22} strokeWidth={2.5} />}
           label="Ajukan Izin Baru"
+          onPress={onAjukanIzin}
         />
       </View>
     </View>

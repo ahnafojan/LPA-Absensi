@@ -14,7 +14,7 @@ export default function BerandaScreen() {
   return (
     <ScrollView
       className="flex-1 bg-[#F4F6FA]"
-      contentContainerClassName="px-6 pb-8 pt-6"
+      contentContainerClassName="px-6 pb-40 pt-6"
       showsVerticalScrollIndicator={false}
     >
       <GreetingCard username={username} />

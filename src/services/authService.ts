@@ -1,8 +1,13 @@
 export type AuthRole = "karyawan" | "hrd";
 
 export interface AuthUser {
+  name: string;
   username: string;
   password: string;
+  nik: string;
+  divisi: string;
+  jabatan: string;
+  photoUri?: string;
 }
 
 export interface LoginResponse {
@@ -25,8 +30,12 @@ export async function loginService(
       token: "mock-token",
       role: "karyawan",
       user: {
+        name: "Andi Saputra",
         username: "karyawan",
         password: "123",
+        nik: "202301087",
+        divisi: "Produksi - Line 4",
+        jabatan: "Operator",
       },
     };
   }
@@ -36,8 +45,12 @@ export async function loginService(
       token: "mock-token",
       role: "hrd",
       user: {
+        name: "Budi Santoso",
         username: "hrd",
         password: "123",
+        nik: "202301088",
+        divisi: "HR & Admin",
+        jabatan: "HRD Staff",
       },
     };
   }

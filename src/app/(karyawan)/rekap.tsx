@@ -77,7 +77,7 @@ export default function RekapScreen() {
   return (
     <ScrollView
       className="flex-1 bg-[#F4F6FA]"
-      contentContainerClassName="px-5 pb-8 pt-6"
+      contentContainerClassName="px-5 pb-40 pt-6"
       showsVerticalScrollIndicator={false}
     >
       <HeaderJadwal

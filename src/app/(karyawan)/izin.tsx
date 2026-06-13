@@ -42,7 +42,7 @@ export default function IzinScreen() {
     <View className="flex-1 bg-[#F4F6FA]">
       <ScrollView
         className="flex-1 bg-[#F4F6FA]"
-        contentContainerClassName="px-5 pb-28 pt-6"
+        contentContainerClassName="px-5 pb-40 pt-6"
         showsVerticalScrollIndicator={false}
       >
         <HeaderIzin />
@@ -86,7 +86,7 @@ export default function IzinScreen() {
 const styles = StyleSheet.create({
   fab: {
     position: "absolute",
-    bottom: 24,
+    bottom: 116,
     right: 20,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },

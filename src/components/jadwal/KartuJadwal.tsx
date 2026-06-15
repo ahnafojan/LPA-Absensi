@@ -1,6 +1,8 @@
 import { CalendarX, CircleCheck, Clock } from "lucide-react-native";
 import { StyleSheet, Text, View } from "react-native";
 
+import { shadows } from "@/styles/shadows";
+
 export type ShiftJadwal = "Pagi" | "Siang" | "Malam" | "Libur";
 
 type KartuJadwalProps = {
@@ -56,7 +58,7 @@ export function KartuJadwal({
     <View
       className="rounded-2xl bg-white p-4"
       style={[
-        styles.cardShadow,
+        shadows.cardSoft,
         {
           borderLeftColor: theme.borderColor,
           borderLeftWidth: 4,
@@ -128,13 +130,6 @@ export function KartuJadwal({
 }
 
 const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
   inactiveText: {
     opacity: 0.4,
   },

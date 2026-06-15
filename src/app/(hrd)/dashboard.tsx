@@ -9,6 +9,8 @@ import {
 } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { shadows } from "@/styles/shadows";
+
 const TODAY = new Date().toLocaleDateString("id-ID", {
   day: "numeric",
   month: "long",
@@ -138,7 +140,7 @@ function StatCard({ color, icon: Icon, label, value }: StatItem) {
   return (
     <View
       className="mb-4 min-h-[150px] w-[48%] justify-between rounded-[16px] bg-white p-5"
-      style={[styles.cardShadow, { borderLeftColor: color, borderLeftWidth: 4 }]}
+      style={[shadows.card, { borderLeftColor: color, borderLeftWidth: 4 }]}
     >
       <Icon color={color} size={26} strokeWidth={2.4} />
       <View>
@@ -215,7 +217,7 @@ export default function HrdDashboardScreen() {
         ))}
       </View>
 
-      <View className="mt-2 rounded-[16px] bg-white" style={styles.cardShadow}>
+      <View className="mt-2 rounded-[16px] bg-white" style={shadows.card}>
         <View className="flex-row items-center justify-between px-5 py-5">
           <Text className="text-[20px] font-bold text-[#1A1A2E]">
             Kehadiran Real-time
@@ -247,13 +249,6 @@ export default function HrdDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-  },
   rowDivider: {
     borderTopColor: "#E5E7EB",
     borderTopWidth: StyleSheet.hairlineWidth,

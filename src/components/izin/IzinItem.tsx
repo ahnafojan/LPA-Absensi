@@ -4,13 +4,14 @@ import {
   Thermometer,
   Umbrella,
 } from "lucide-react-native";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import type {
   IzinItem as IzinItemData,
   StatusIzin,
   TipeIzin,
 } from "@/services/izinService";
+import { shadows } from "@/styles/shadows";
 
 type IzinItemProps = {
   item: IzinItemData;
@@ -113,7 +114,7 @@ export function IzinItem({ item }: IzinItemProps) {
   return (
     <View
       className="flex-row items-center rounded-xl bg-white p-3"
-      style={styles.cardShadow}
+      style={shadows.cardSoft}
     >
       <View
         className="h-11 w-11 items-center justify-center rounded-full"
@@ -135,13 +136,3 @@ export function IzinItem({ item }: IzinItemProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-});

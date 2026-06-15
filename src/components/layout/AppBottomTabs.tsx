@@ -14,8 +14,10 @@ import { AppTopBar } from "@/components/layout/AppTopBar";
 
 const PRIMARY_COLOR = "#1A3C6E";
 const INACTIVE_COLOR = "#9CA3AF";
-const ACCENT_COLOR = "#F5A623";
+const TAB_BAR_BACKGROUND = "#FFFFFF";
+const PAGE_BACKGROUND = "#F4F6FA";
 const ICON_STROKE_WIDTH = 2.4;
+const DEFAULT_TAB_ICON_SIZE = 25;
 
 export type AppTabItem = {
   name: string;
@@ -86,6 +88,7 @@ function getTitleByRoute(screens: Array<AppHiddenScreen | AppTabItem>) {
 function AppTabButton({ descriptor, focused, onPress, tab }: TabButtonProps) {
   const Icon = tab.icon;
   const activeProgress = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  const iconSize = DEFAULT_TAB_ICON_SIZE;
   const tabBarLabel = descriptor.options.tabBarLabel;
   const label =
     typeof tabBarLabel === "string"
@@ -94,24 +97,24 @@ function AppTabButton({ descriptor, focused, onPress, tab }: TabButtonProps) {
 
   useEffect(() => {
     Animated.timing(activeProgress, {
-      duration: focused ? 150 : 110,
-      easing: Easing.out(Easing.quad),
+      duration: focused ? 220 : 130,
+      easing: focused ? Easing.out(Easing.back(1.3)) : Easing.out(Easing.quad),
       toValue: focused ? 1 : 0,
       useNativeDriver: true,
     }).start();
   }, [activeProgress, focused]);
 
-  const iconScale = activeProgress.interpolate({
+  const bubbleScale = activeProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.12],
+    outputRange: [0.72, 1],
   });
-  const iconTranslateY = activeProgress.interpolate({
+  const bubbleTranslateY = activeProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, -3],
+    outputRange: [5, 0],
   });
-  const dotScale = activeProgress.interpolate({
+  const inlineIconOpacity = activeProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.4, 1],
+    outputRange: [1, 0],
   });
 
   return (
@@ -124,17 +127,51 @@ function AppTabButton({ descriptor, focused, onPress, tab }: TabButtonProps) {
       testID={descriptor.options.tabBarButtonTestID}
     >
       <Animated.View
+        pointerEvents="none"
         style={[
-          styles.iconWrap,
+          styles.activeNotch,
           {
-            transform: [{ translateY: iconTranslateY }, { scale: iconScale }],
+            opacity: activeProgress,
+            transform: [
+              { translateY: bubbleTranslateY },
+              { scale: bubbleScale },
+            ],
+          },
+        ]}
+      />
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.activeBubble,
+          {
+            opacity: activeProgress,
+            transform: [
+              { translateY: bubbleTranslateY },
+              { scale: bubbleScale },
+            ],
           },
         ]}
       >
         <Icon
-          color={focused ? PRIMARY_COLOR : INACTIVE_COLOR}
-          size={25}
-          strokeWidth={focused ? 2.8 : ICON_STROKE_WIDTH}
+          color={PRIMARY_COLOR}
+          size={iconSize}
+          strokeWidth={ICON_STROKE_WIDTH}
+        />
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          styles.iconWrap,
+          {
+            opacity: inlineIconOpacity,
+          },
+        ]}
+      >
+        <Icon
+          color={INACTIVE_COLOR}
+          size={iconSize}
+          strokeWidth={ICON_STROKE_WIDTH}
         />
       </Animated.View>
 
@@ -147,16 +184,6 @@ function AppTabButton({ descriptor, focused, onPress, tab }: TabButtonProps) {
       >
         {label}
       </Text>
-
-      <Animated.View
-        style={[
-          styles.activeDot,
-          {
-            opacity: activeProgress,
-            transform: [{ scale: dotScale }],
-          },
-        ]}
-      />
     </Pressable>
   );
 }
@@ -259,25 +286,47 @@ export function AppBottomTabs({
 }
 
 const styles = StyleSheet.create({
-  activeDot: {
-    backgroundColor: ACCENT_COLOR,
-    borderRadius: 3,
-    height: 5,
-    marginTop: 4,
-    width: 5,
+  activeBubble: {
+    alignItems: "center",
+    backgroundColor: TAB_BAR_BACKGROUND,
+    borderRadius: 23,
+    height: 46,
+    justifyContent: "center",
+    position: "absolute",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    top: -19,
+    width: 46,
+    zIndex: 14,
+  },
+  activeNotch: {
+    alignSelf: "center",
+    backgroundColor: PAGE_BACKGROUND,
+    borderRadius: 27,
+    height: 54,
+    position: "absolute",
+    top: -23,
+    width: 54,
+    zIndex: 6,
   },
   iconWrap: {
-    height: 28,
+    alignItems: "center",
+    height: 30,
     justifyContent: "center",
+    zIndex: 8,
   },
   tabBarContainer: {
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: TAB_BAR_BACKGROUND,
     borderRadius: 38,
     flexDirection: "row",
-    minHeight: 78,
+    minHeight: 76,
+    overflow: "visible",
     paddingHorizontal: 10,
     paddingVertical: 8,
+    position: "relative",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.16,
@@ -294,10 +343,14 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 62,
     justifyContent: "center",
+    minWidth: 0,
+    paddingHorizontal: 2,
+    position: "relative",
   },
   tabLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "800",
-    marginTop: 2,
+    marginTop: 4,
+    zIndex: 12,
   },
 });

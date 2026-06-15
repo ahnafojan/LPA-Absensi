@@ -1,5 +1,8 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Megaphone } from "lucide-react-native";
+
+import { colors } from "@/styles/colors";
+import { shadows } from "@/styles/shadows";
 
 export function PengumumanShift() {
   // TODO: ambil dari API.
@@ -10,9 +13,9 @@ export function PengumumanShift() {
   };
 
   return (
-    <View className="flex-row items-center rounded-2xl bg-white p-5" style={styles.cardShadow}>
+    <View className="flex-row items-center rounded-2xl bg-white p-5" style={shadows.card}>
       <View className="h-12 w-12 items-center justify-center rounded-xl bg-[#EEF0F5]">
-        <Megaphone color="#1A3C6E" size={22} strokeWidth={2.4} />
+        <Megaphone color={colors.primary} size={22} strokeWidth={2.4} />
       </View>
 
       <View className="ml-4 flex-1">
@@ -31,13 +34,3 @@ export function PengumumanShift() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-});

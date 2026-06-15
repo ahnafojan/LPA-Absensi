@@ -23,6 +23,8 @@ import {
   View,
 } from "react-native";
 
+import { shadows } from "@/styles/shadows";
+
 type EmployeeStatus = "Aktif" | "Cuti" | "Perlu Review";
 
 type EmployeeItem = {
@@ -413,7 +415,7 @@ export default function HrdKaryawanScreen() {
       >
         <View
           className="rounded-[16px] bg-[#1A3C6E] p-5"
-          style={styles.cardShadow}
+          style={shadows.card}
         >
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center">
@@ -454,7 +456,7 @@ export default function HrdKaryawanScreen() {
           />
         </View>
 
-        <View className="mt-6 rounded-[16px] bg-white" style={styles.cardShadow}>
+        <View className="mt-6 rounded-[16px] bg-white" style={shadows.card}>
           <View className="px-5 py-5">
             <Text className="text-[20px] font-bold text-[#1A1A2E]">
               Daftar Karyawan
@@ -483,13 +485,6 @@ export default function HrdKaryawanScreen() {
 }
 
 const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-  },
   rowDivider: {
     borderTopColor: "#E5E7EB",
     borderTopWidth: StyleSheet.hairlineWidth,

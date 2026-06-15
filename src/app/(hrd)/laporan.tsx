@@ -1,5 +1,7 @@
 import { Download, TrendingUp } from "lucide-react-native";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+
+import { shadows } from "@/styles/shadows";
 
 const REPORT_STATS = [
   {
@@ -37,7 +39,7 @@ function ReportStatCard({
   value,
 }: (typeof REPORT_STATS)[number]) {
   return (
-    <View className="rounded-[16px] bg-white p-5" style={styles.cardShadow}>
+    <View className="rounded-[16px] bg-white p-5" style={shadows.card}>
       <View className="flex-row items-center justify-between">
         <Text className="text-[14px] font-semibold text-[#5C667A]">
           {label}
@@ -108,7 +110,7 @@ export default function HrdLaporanScreen() {
         ))}
       </View>
 
-      <View className="mt-8 rounded-[16px] bg-white p-5" style={styles.cardShadow}>
+      <View className="mt-8 rounded-[16px] bg-white p-5" style={shadows.card}>
         <Text className="text-[20px] font-bold text-[#1A1A2E]">
           Kehadiran per Unit
         </Text>
@@ -121,13 +123,3 @@ export default function HrdLaporanScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-});

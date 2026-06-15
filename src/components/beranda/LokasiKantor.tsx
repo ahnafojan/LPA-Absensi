@@ -2,6 +2,8 @@ import { Image } from "expo-image";
 import { MapPin } from "lucide-react-native";
 import { StyleSheet, Text, View } from "react-native";
 
+import { shadows } from "@/styles/shadows";
+
 const OFFICE_IMAGE_URL = "https://picsum.photos/500/200";
 const OFFICE_OVERLAY_TEXT = "Lokasi Kantor: PT Lucky Print Abadi";
 
@@ -19,7 +21,7 @@ export function LokasiKantor({
   return (
     <View
       className="h-[160px] overflow-hidden rounded-2xl bg-white"
-      style={styles.cardShadow}
+      style={shadows.card}
     >
       <Image
         contentFit="cover"
@@ -40,13 +42,3 @@ export function LokasiKantor({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-});

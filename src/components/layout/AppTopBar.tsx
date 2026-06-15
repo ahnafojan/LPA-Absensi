@@ -1,18 +1,17 @@
-import { useCallback, useState } from "react";
 import { Bell, Menu } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotificationMenu } from "@/components/layout/NotificationMenu";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
+import { colors } from "@/styles/colors";
+import { shadows } from "@/styles/shadows";
 
 type AppTopBarProps = {
   routeName: string;
   titleByRoute: Record<string, string>;
 };
-
-const PRIMARY_COLOR = "#1A3C6E";
-const DANGER_COLOR = "#E74C3C";
 
 function getTitle(routeName: string, titleByRoute: Record<string, string>) {
   return titleByRoute[routeName] ?? routeName;
@@ -29,11 +28,7 @@ export function AppTopBar({ routeName, titleByRoute }: AppTopBarProps) {
 
   return (
     <>
-      <SafeAreaView
-        className="bg-white"
-        edges={["top"]}
-        style={styles.headerShadow}
-      >
+      <SafeAreaView className="bg-white" edges={["top"]} style={shadows.header}>
         <View className="h-[68px] flex-row items-center justify-between bg-white px-6">
           <View className="flex-row items-center">
             <Pressable
@@ -44,9 +39,9 @@ export function AppTopBar({ routeName, titleByRoute }: AppTopBarProps) {
                 setIsProfileVisible(true);
               }}
             >
-              <Menu color={PRIMARY_COLOR} size={24} strokeWidth={2.5} />
+              <Menu color={colors.primary} size={22} strokeWidth={2.5} />
             </Pressable>
-            <Text className="ml-2 text-[24px] font-bold text-[#1A3C6E]">
+            <Text className="ml-2 text-[22px] font-bold text-[#1A3C6E]">
               {getTitle(routeName, titleByRoute)}
             </Text>
           </View>
@@ -59,11 +54,11 @@ export function AppTopBar({ routeName, titleByRoute }: AppTopBarProps) {
               setIsNotificationVisible(true);
             }}
           >
-            <Bell color={PRIMARY_COLOR} size={24} strokeWidth={2.4} />
+            <Bell color={colors.primary} size={22} strokeWidth={2.4} />
             {hasUnreadNotifications ? (
               <View
                 className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: DANGER_COLOR }}
+                style={{ backgroundColor: colors.danger }}
               />
             ) : null}
           </Pressable>
@@ -87,13 +82,3 @@ export function AppTopBar({ routeName, titleByRoute }: AppTopBarProps) {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  headerShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-});

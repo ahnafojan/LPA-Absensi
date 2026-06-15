@@ -3,7 +3,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -11,11 +10,14 @@ import { router, type Href } from "expo-router";
 import { RefreshCw } from "lucide-react-native";
 
 import { LoginForm } from "@/components/login/LoginForm";
-import { loginService } from "@/services/authService";
+import { getCurrentUserService, loginService } from "@/services/authService";
 import { useAuthStore } from "@/store/authStore";
+import { shadows } from "@/styles/shadows";
 
 export default function LoginScreen() {
+  const clearAuth = useAuthStore((state) => state.clearAuth);
   const setAuth = useAuthStore((state) => state.setAuth);
+  const updateCurrentUser = useAuthStore((state) => state.updateCurrentUser);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
 
@@ -25,15 +27,19 @@ export default function LoginScreen() {
 
     try {
       const response = await loginService(username, password);
-      setAuth(response);
+      await setAuth(response);
+      const currentUser = await getCurrentUserService();
+      await updateCurrentUser(currentUser);
+      const nextRole = currentUser.role ?? response.role;
 
-      if (response.role === "karyawan") {
+      if (nextRole === "karyawan") {
         router.replace("/(karyawan)/beranda" as Href);
         return;
       }
 
       router.replace("/(hrd)/dashboard" as Href);
     } catch (error) {
+      await clearAuth();
       setErrorMessage(
         error instanceof Error ? error.message : "Terjadi kesalahan saat login",
       );
@@ -75,7 +81,7 @@ export default function LoginScreen() {
 
           <View
             className="mx-5 mt-12 rounded-[20px] bg-white p-6"
-            style={styles.cardShadow}
+            style={shadows.card}
           >
             <LoginForm
               errorMessage={errorMessage}
@@ -92,13 +98,3 @@ export default function LoginScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-});

@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { CheckCircle2, ChevronRight } from "lucide-react-native";
 
-const SUCCESS_COLOR = "#27AE60";
+import { colors } from "@/styles/colors";
+import { shadows } from "@/styles/shadows";
 
 export function StatusAbsensi() {
   // TODO: ambil dari API.
@@ -13,10 +14,10 @@ export function StatusAbsensi() {
   return (
     <View
       className="flex-row items-center rounded-2xl border-l-4 bg-white p-5"
-      style={[styles.cardShadow, styles.successBorder]}
+      style={[shadows.card, { borderLeftColor: colors.success }]}
     >
       <View className="h-12 w-12 items-center justify-center rounded-full bg-[#EAF7EF]">
-        <CheckCircle2 color={SUCCESS_COLOR} size={28} strokeWidth={2.6} />
+        <CheckCircle2 color={colors.success} size={28} strokeWidth={2.6} />
       </View>
 
       <View className="ml-4 flex-1">
@@ -32,16 +33,3 @@ export function StatusAbsensi() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  successBorder: {
-    borderLeftColor: SUCCESS_COLOR,
-  },
-});

@@ -1,0 +1,205 @@
+import { StyleSheet } from "react-native";
+
+import { colors } from "@/styles/colors";
+import { shadowPresets } from "@/styles/shadows";
+
+export const notificationMenuStyles = StyleSheet.create({
+  activeFilterButton: {
+    backgroundColor: colors.primary,
+  },
+  activeFilterText: {
+    color: colors.white,
+  },
+  animatedPanel: {
+    backgroundColor: colors.background,
+    flex: 1,
+    width: "100%",
+  },
+  container: {
+    backgroundColor: colors.background,
+    flex: 1,
+  },
+  disabledButton: {
+    opacity: 0.45,
+  },
+  emptyDescription: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: "500",
+    marginTop: 4,
+    textAlign: "center",
+  },
+  emptyState: {
+    alignItems: "center",
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    marginTop: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: "800",
+    marginTop: 12,
+  },
+  filterButton: {
+    alignItems: "center",
+    borderRadius: 12,
+    flex: 1,
+    height: 44,
+    justifyContent: "center",
+  },
+  filterRow: {
+    backgroundColor: colors.white,
+    borderRadius: 14,
+    flexDirection: "row",
+    marginHorizontal: 20,
+    marginTop: 16,
+    padding: 4,
+  },
+  filterText: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  header: {
+    alignItems: "center",
+    backgroundColor: colors.white,
+    borderBottomColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    height: 72,
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+  },
+  headerIconButton: {
+    alignItems: "center",
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  headerSubtitle: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  headerTitle: {
+    color: colors.primary,
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  headerTitleGroup: {
+    alignItems: "center",
+    flex: 1,
+    flexDirection: "row",
+  },
+  markAllButton: {
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  modalRoot: {
+    backgroundColor: colors.background,
+    flex: 1,
+  },
+  notificationContent: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  notificationDescription: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "500",
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  notificationIcon: {
+    alignItems: "center",
+    borderRadius: 14,
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  notificationList: {
+    paddingBottom: 32,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+  },
+  notificationRow: {
+    backgroundColor: colors.white,
+    borderColor: colors.border,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    marginBottom: 12,
+    padding: 14,
+  },
+  notificationTime: {
+    color: colors.mutedLight,
+    fontSize: 12,
+    fontWeight: "800",
+    marginTop: 8,
+    textTransform: "uppercase",
+  },
+  notificationTitle: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 20,
+  },
+  notificationTitleLine: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+  },
+  summaryCard: {
+    alignItems: "center",
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    flexDirection: "row",
+    marginHorizontal: 20,
+    marginTop: 20,
+    padding: 16,
+    ...shadowPresets.card,
+  },
+  summaryDescription: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "500",
+    lineHeight: 18,
+    marginTop: 3,
+  },
+  summaryIcon: {
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderRadius: 16,
+    height: 52,
+    justifyContent: "center",
+    width: 52,
+  },
+  summaryText: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  summaryTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  unreadDot: {
+    backgroundColor: colors.accent,
+    borderRadius: 5,
+    height: 10,
+    marginLeft: 10,
+    marginTop: 5,
+    width: 10,
+  },
+  unreadRow: {
+    borderColor: colors.primarySoft,
+  },
+});

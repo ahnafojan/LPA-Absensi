@@ -1,5 +1,7 @@
 import { CircleCheck, Clock, ClipboardList } from "lucide-react-native";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+
+import { shadows } from "@/styles/shadows";
 
 type IzinStatus = "Menunggu" | "Disetujui";
 
@@ -63,7 +65,7 @@ function SummaryCard({
   return (
     <View
       className="w-[48%] rounded-[16px] bg-white p-5"
-      style={styles.cardShadow}
+      style={shadows.card}
     >
       <Icon color={color} size={24} strokeWidth={2.4} />
       <Text className="mt-4 text-[14px] font-semibold text-[#5C667A]">
@@ -80,7 +82,7 @@ function RequestCard({ item }: { item: IzinRequest }) {
   const isPending = item.status === "Menunggu";
 
   return (
-    <View className="rounded-[16px] bg-white p-5" style={styles.cardShadow}>
+    <View className="rounded-[16px] bg-white p-5" style={shadows.card}>
       <View className="flex-row items-start justify-between">
         <View className="flex-1 pr-4">
           <Text className="text-[17px] font-bold text-[#1A1A2E]">
@@ -177,13 +179,3 @@ export default function HrdIzinScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-});

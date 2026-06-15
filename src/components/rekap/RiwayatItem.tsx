@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import type { RiwayatItem as RiwayatItemData } from "@/services/rekapService";
+import { shadows } from "@/styles/shadows";
 
 type RiwayatItemProps = {
   item: RiwayatItemData;
@@ -66,7 +67,7 @@ export function RiwayatItem({ item }: RiwayatItemProps) {
   return (
     <View
       className="flex-row items-center rounded-xl bg-white p-3"
-      style={styles.cardShadow}
+      style={shadows.cardSoft}
     >
       <View className="h-11 w-11 items-center justify-center rounded-lg bg-[#F4F6FA]">
         <Text className="text-[10px] font-bold uppercase text-[#6B7280]">
@@ -98,13 +99,3 @@ export function RiwayatItem({ item }: RiwayatItemProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-});

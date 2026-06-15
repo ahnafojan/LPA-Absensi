@@ -18,6 +18,8 @@ import {
   View,
 } from "react-native";
 
+import { shadows } from "@/styles/shadows";
+
 type AttendanceStatus = "Hadir" | "Terlambat" | "Izin" | "Belum Absen";
 type AttendanceFilter = "Semua" | AttendanceStatus;
 
@@ -168,7 +170,7 @@ function AttendanceRow({ item }: { item: AttendanceItem }) {
   const statusStyle = getStatusStyle(item.status);
 
   return (
-    <View className="rounded-[16px] bg-white p-4" style={styles.cardShadow}>
+    <View className="rounded-[16px] bg-white p-4" style={shadows.card}>
       <View className="flex-row items-center">
         <View
           className="h-[52px] w-[52px] items-center justify-center rounded-full"
@@ -287,7 +289,7 @@ export default function HrdKehadiranScreen() {
         onPress={() => {
           router.back();
         }}
-        style={styles.cardShadow}
+        style={shadows.card}
       >
         <ArrowLeft color="#1A3C6E" size={20} strokeWidth={2.5} />
         <Text className="ml-2 text-[14px] font-bold text-[#1A3C6E]">
@@ -295,7 +297,7 @@ export default function HrdKehadiranScreen() {
         </Text>
       </Pressable>
 
-      <View style={[styles.heroCard, styles.cardShadow]}>
+      <View style={[styles.heroCard, shadows.card]}>
         <Text style={styles.heroTitle}>
           Kehadiran Real-time
         </Text>
@@ -395,13 +397,6 @@ const styles = StyleSheet.create({
   },
   activeFilterChipText: {
     color: "#FFFFFF",
-  },
-  cardShadow: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
   },
   filterChip: {
     alignItems: "center",

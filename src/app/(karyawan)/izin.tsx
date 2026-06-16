@@ -1,6 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { HeaderIzin } from "@/components/izin/HeaderIzin";
 import { IzinItem } from "@/components/izin/IzinItem";
@@ -9,12 +16,16 @@ import { StatIzin } from "@/components/izin/StatIzin";
 import { FilterButton } from "@/components/ui/FilterButton";
 import { FilterSheet, type FilterSection } from "@/components/ui/FilterSheet";
 import { PaginationControls } from "@/components/ui/PaginationControls";
+import { RefreshableScrollView } from "@/components/ui/RefreshableScrollView";
+import { ApiRequestError } from "@/services/apiClient";
 import {
   getRiwayatIzin,
   getStatIzin,
   type IzinItem as IzinItemData,
   type StatusIzin,
   type StatIzin as StatIzinData,
+  submitIzin,
+  type SubmitIzinPayload,
   type TipeIzin,
 } from "@/services/izinService";
 
@@ -39,51 +50,104 @@ const TIPE_OPTIONS: Array<{ label: string; value: TipeFilter }> = [
   { label: "Lainnya", value: "lainnya" },
 ];
 
+function isGenericEmptyHistoryError(error: unknown) {
+  if (!(error instanceof ApiRequestError)) {
+    return false;
+  }
+
+  const message = error.message.toLowerCase();
+
+  return (
+    error.status === 404 ||
+    (error.status !== undefined &&
+      error.status >= 500 &&
+      message.includes("terjadi kesalahan pada server"))
+  );
+}
+
 export default function IzinScreen() {
   const [statIzin, setStatIzin] = useState<StatIzinData | null>(null);
   const [riwayatIzin, setRiwayatIzin] = useState<IzinItemData[]>([]);
+  const [riwayatTotal, setRiwayatTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("semua");
   const [tipeFilter, setTipeFilter] = useState<TipeFilter>("semua");
   const [page, setPage] = useState(1);
   const [isFilterVisible, setIsFilterVisible] = useState(false);
   const [isPengajuanVisible, setIsPengajuanVisible] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const hasFocusedOnce = useRef(false);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((currentKey) => currentKey + 1);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedOnce.current) {
+        hasFocusedOnce.current = true;
+        return;
+      }
+
+      handleRefresh();
+    }, [handleRefresh]),
+  );
 
   useEffect(() => {
     let isMounted = true;
 
     async function fetchIzin() {
-      const [statResponse, riwayatResponse] = await Promise.all([
+      setIsLoading(true);
+      setErrorMessage(undefined);
+
+      const [statResult, riwayatResult] = await Promise.allSettled([
         getStatIzin(),
-        getRiwayatIzin(),
+        getRiwayatIzin({
+          page,
+          pageSize: PAGE_SIZE,
+          status: statusFilter === "semua" ? undefined : statusFilter,
+          tipe: tipeFilter === "semua" ? undefined : tipeFilter,
+        }),
       ]);
 
+      if (!isMounted) {
+        return;
+      }
+
+      if (statResult.status === "fulfilled") {
+        setStatIzin(statResult.value);
+      } else {
+        setStatIzin(null);
+      }
+
+      if (riwayatResult.status === "fulfilled") {
+        setRiwayatIzin(riwayatResult.value.items);
+        setRiwayatTotal(riwayatResult.value.total);
+      } else if (isGenericEmptyHistoryError(riwayatResult.reason)) {
+        setRiwayatIzin([]);
+        setRiwayatTotal(0);
+      } else {
+        setRiwayatIzin([]);
+        setRiwayatTotal(0);
+        setErrorMessage(
+          riwayatResult.reason instanceof Error
+            ? riwayatResult.reason.message
+            : "Gagal mengambil data izin",
+        );
+      }
+
       if (isMounted) {
-        setStatIzin(statResponse);
-        setRiwayatIzin(riwayatResponse);
+        setIsLoading(false);
       }
     }
 
-    fetchIzin();
+    void fetchIzin();
 
     return () => {
       isMounted = false;
     };
-  }, []);
-
-  const filteredIzin = useMemo(() => {
-    return riwayatIzin.filter((item) => {
-      const matchesStatus =
-        statusFilter === "semua" || item.status === statusFilter;
-      const matchesTipe = tipeFilter === "semua" || item.tipe === tipeFilter;
-
-      return matchesStatus && matchesTipe;
-    });
-  }, [riwayatIzin, statusFilter, tipeFilter]);
-
-  const paginatedIzin = useMemo(() => {
-    const startIndex = (page - 1) * PAGE_SIZE;
-    return filteredIzin.slice(startIndex, startIndex + PAGE_SIZE);
-  }, [filteredIzin, page]);
+  }, [page, refreshKey, statusFilter, tipeFilter]);
 
   const activeFilterCount =
     (statusFilter !== "semua" ? 1 : 0) + (tipeFilter !== "semua" ? 1 : 0);
@@ -119,24 +183,19 @@ export default function IzinScreen() {
     setPage(1);
   };
 
-  const handleSubmitIzin = (item: IzinItemData) => {
-    setRiwayatIzin((currentItems) => [item, ...currentItems]);
-    setStatIzin((currentStat) =>
-      currentStat
-        ? {
-            ...currentStat,
-            totalIzin: currentStat.totalIzin + 1,
-          }
-        : currentStat,
-    );
+  const handleSubmitIzin = async (payload: SubmitIzinPayload) => {
+    await submitIzin(payload);
     setPage(1);
+    handleRefresh();
   };
 
   return (
     <View className="flex-1 bg-[#F4F6FA]">
-      <ScrollView
+      <RefreshableScrollView
         className="flex-1 bg-[#F4F6FA]"
         contentContainerClassName="px-5 pb-40 pt-6"
+        isRefreshing={isLoading}
+        onRefresh={handleRefresh}
         showsVerticalScrollIndicator={false}
       >
         <HeaderIzin
@@ -159,7 +218,7 @@ export default function IzinScreen() {
                 Riwayat Pengajuan
               </Text>
               <Text className="mt-1 text-[13px] font-bold text-[#5C667A]">
-                {filteredIzin.length} data
+                {riwayatTotal} data
               </Text>
             </View>
             <FilterButton
@@ -171,8 +230,30 @@ export default function IzinScreen() {
           </View>
 
           <View className="mt-4">
-            {paginatedIzin.length > 0 ? (
-              paginatedIzin.map((item, index) => (
+            {isLoading ? (
+              <View className="items-center rounded-[16px] bg-white p-5">
+                <ActivityIndicator color="#1A3C6E" />
+                <Text className="mt-3 text-center text-[14px] font-bold text-[#5C667A]">
+                  Memuat riwayat izin...
+                </Text>
+              </View>
+            ) : errorMessage ? (
+              <View className="rounded-[16px] bg-white p-5">
+                <Text className="text-center text-[14px] font-bold text-[#E74C3C]">
+                  {errorMessage}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  className="mt-4 h-11 items-center justify-center rounded-[12px] bg-[#D7E3FF]"
+                  onPress={handleRefresh}
+                >
+                  <Text className="text-[14px] font-bold text-[#1A3C6E]">
+                    Muat ulang
+                  </Text>
+                </Pressable>
+              </View>
+            ) : riwayatIzin.length > 0 ? (
+              riwayatIzin.map((item, index) => (
                 <View className={index === 0 ? "" : "mt-4"} key={item.id}>
                   <IzinItem item={item} />
                 </View>
@@ -180,7 +261,14 @@ export default function IzinScreen() {
             ) : (
               <View className="rounded-[16px] bg-white p-5">
                 <Text className="text-center text-[14px] font-bold text-[#5C667A]">
-                  Tidak ada riwayat sesuai filter.
+                  {activeFilterCount > 0
+                    ? "Tidak ada riwayat sesuai filter."
+                    : "Belum ada riwayat pengajuan izin."}
+                </Text>
+                <Text className="mt-2 text-center text-[13px] font-medium leading-5 text-[#8A94A6]">
+                  {activeFilterCount > 0
+                    ? "Coba ubah filter status atau jenis izin."
+                    : "Pengajuan yang Anda kirim akan muncul di sini."}
                 </Text>
               </View>
             )}
@@ -189,11 +277,11 @@ export default function IzinScreen() {
               onPageChange={setPage}
               page={page}
               pageSize={PAGE_SIZE}
-              totalItems={filteredIzin.length}
+              totalItems={riwayatTotal}
             />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
 
       <Pressable
         accessibilityRole="button"

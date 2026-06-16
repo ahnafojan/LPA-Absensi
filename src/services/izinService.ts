@@ -1,3 +1,12 @@
+import { ApiRequestError, apiClient, toApiError } from "@/services/apiClient";
+
+type ApiEnvelope<T> = {
+  data?: T;
+  errors?: Record<string, unknown>;
+  message?: string;
+  success?: boolean;
+};
+
 export type StatusIzin = "menunggu" | "disetujui" | "ditolak";
 export type TipeIzin =
   | "sakit"
@@ -11,8 +20,9 @@ export interface IzinItem {
   tipe: TipeIzin;
   label: string;
   tanggalMulai: string;
-  tanggalSelesai?: string;
+  tanggalSelesai?: string | null;
   status: StatusIzin;
+  keterangan?: string;
 }
 
 export interface StatIzin {
@@ -20,141 +30,201 @@ export interface StatIzin {
   sisaCuti: number;
 }
 
-export async function getStatIzin(): Promise<StatIzin> {
-  // TODO: ganti dengan axios call saat backend siap
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 300);
-  });
+export type SubmitIzinPayload = {
+  tipe: TipeIzin;
+  tanggalMulai: string;
+  tanggalSelesai: string;
+  keterangan: string;
+};
 
-  return {
-    totalIzin: 12,
-    sisaCuti: 4,
+export type GetIzinParams = {
+  page: number;
+  pageSize: number;
+  status?: StatusIzin;
+  tipe?: TipeIzin;
+};
+
+export type PaginatedIzinResponse<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type HrdIzinSummary = {
+  menunggu: number;
+  disetujuiBulanIni: number;
+  ditolakBulanIni: number;
+  totalBulanIni: number;
+};
+
+export type HrdIzinItem = IzinItem & {
+  alasanPenolakan?: string | null;
+  approvedAt?: string | null;
+  createdAt: string;
+  employee: {
+    id: string;
+    namaLengkap: string;
+    nik: string;
+    divisi?: {
+      name?: string;
+    } | null;
   };
+};
+
+export type GetHrdIzinParams = GetIzinParams & {
+  search?: string;
+};
+
+function unwrapApiData<T>(
+  responseData: ApiEnvelope<T> | undefined,
+  fallbackMessage: string,
+): T {
+  if (!responseData) {
+    throw new ApiRequestError(fallbackMessage);
+  }
+
+  if (responseData.success === false) {
+    throw new ApiRequestError(responseData.message || fallbackMessage, {
+      errors: responseData.errors,
+    });
+  }
+
+  if (responseData.data === undefined) {
+    throw new ApiRequestError(fallbackMessage);
+  }
+
+  return responseData.data;
 }
 
-export async function getRiwayatIzin(): Promise<IzinItem[]> {
-  // TODO: ganti dengan axios call saat backend siap
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 300);
-  });
+function assertApiSuccess(
+  responseData: ApiEnvelope<unknown> | undefined,
+  fallbackMessage: string,
+) {
+  if (!responseData) {
+    throw new ApiRequestError(fallbackMessage);
+  }
 
-  return [
-    {
-      id: "izin-1",
-      tipe: "sakit",
-      label: "Izin Sakit",
-      tanggalMulai: "12 Okt 2023",
-      tanggalSelesai: "13 Okt 2023",
-      status: "menunggu",
-    },
-    {
-      id: "izin-2",
-      tipe: "cuti",
-      label: "Cuti Tahunan",
-      tanggalMulai: "05 Sep 2023",
-      tanggalSelesai: "07 Sep 2023",
-      status: "disetujui",
-    },
-    {
-      id: "izin-3",
-      tipe: "keperluan_pribadi",
-      label: "Izin Keperluan Pribadi",
-      tanggalMulai: "20 Agu 2023",
-      status: "ditolak",
-    },
-    {
-      id: "izin-4",
-      tipe: "duka",
-      label: "Izin Duka",
-      tanggalMulai: "15 Jul 2023",
-      tanggalSelesai: "17 Jul 2023",
-      status: "disetujui",
-    },
-    {
-      id: "izin-5",
-      tipe: "cuti",
-      label: "Cuti Tahunan",
-      tanggalMulai: "21 Jun 2023",
-      tanggalSelesai: "22 Jun 2023",
-      status: "menunggu",
-    },
-    {
-      id: "izin-6",
-      tipe: "lainnya",
-      label: "Izin Lainnya",
-      tanggalMulai: "10 Jun 2023",
-      status: "disetujui",
-    },
-    {
-      id: "izin-7",
-      tipe: "sakit",
-      label: "Izin Sakit",
-      tanggalMulai: "02 Jun 2023",
-      tanggalSelesai: "03 Jun 2023",
-      status: "ditolak",
-    },
-    {
-      id: "izin-8",
-      tipe: "keperluan_pribadi",
-      label: "Izin Keperluan Pribadi",
-      tanggalMulai: "18 Mei 2023",
-      status: "disetujui",
-    },
-    {
-      id: "izin-9",
-      tipe: "cuti",
-      label: "Cuti Tahunan",
-      tanggalMulai: "08 Mei 2023",
-      tanggalSelesai: "10 Mei 2023",
-      status: "disetujui",
-    },
-    {
-      id: "izin-10",
-      tipe: "duka",
-      label: "Izin Duka",
-      tanggalMulai: "25 Apr 2023",
-      tanggalSelesai: "26 Apr 2023",
-      status: "menunggu",
-    },
-    {
-      id: "izin-11",
-      tipe: "sakit",
-      label: "Izin Sakit",
-      tanggalMulai: "11 Apr 2023",
-      status: "disetujui",
-    },
-    {
-      id: "izin-12",
-      tipe: "lainnya",
-      label: "Izin Lainnya",
-      tanggalMulai: "28 Mar 2023",
-      status: "ditolak",
-    },
-    {
-      id: "izin-13",
-      tipe: "cuti",
-      label: "Cuti Tahunan",
-      tanggalMulai: "14 Mar 2023",
-      tanggalSelesai: "15 Mar 2023",
-      status: "disetujui",
-    },
-    {
-      id: "izin-14",
-      tipe: "keperluan_pribadi",
-      label: "Izin Keperluan Pribadi",
-      tanggalMulai: "03 Mar 2023",
-      status: "menunggu",
-    },
-  ];
+  if (responseData.success === false) {
+    throw new ApiRequestError(responseData.message || fallbackMessage, {
+      errors: responseData.errors,
+    });
+  }
+}
+
+export async function getStatIzin(): Promise<StatIzin> {
+  try {
+    const response =
+      await apiClient.get<ApiEnvelope<StatIzin>>("/izin/me/stat");
+
+    return unwrapApiData(response.data, "Gagal mengambil statistik izin");
+  } catch (error) {
+    throw toApiError(error, "Gagal mengambil statistik izin");
+  }
+}
+
+export async function getRiwayatIzin({
+  page,
+  pageSize,
+  status,
+  tipe,
+}: GetIzinParams): Promise<PaginatedIzinResponse<IzinItem>> {
+  try {
+    const response = await apiClient.get<
+      ApiEnvelope<PaginatedIzinResponse<IzinItem>>
+    >("/izin/me", {
+      params: {
+        page,
+        limit: pageSize,
+        ...(status ? { status } : {}),
+        ...(tipe ? { tipe } : {}),
+      },
+    });
+
+    return unwrapApiData(response.data, "Gagal mengambil riwayat izin");
+  } catch (error) {
+    throw toApiError(error, "Gagal mengambil riwayat izin");
+  }
 }
 
 export async function submitIzin(
-  data: Omit<IzinItem, "id" | "status">,
-): Promise<void> {
-  // TODO: ganti dengan axios call saat backend siap
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 300);
-  });
+  payload: SubmitIzinPayload,
+): Promise<IzinItem | null> {
+  try {
+    const response = await apiClient.post<ApiEnvelope<IzinItem | null>>(
+      "/izin",
+      payload,
+    );
 
-  void data;
+    assertApiSuccess(response.data, "Gagal mengajukan izin");
+
+    return response.data.data ?? null;
+  } catch (error) {
+    throw toApiError(error, "Gagal mengajukan izin");
+  }
+}
+
+export async function getHrdIzinSummary(): Promise<HrdIzinSummary> {
+  try {
+    const response =
+      await apiClient.get<ApiEnvelope<HrdIzinSummary>>("/izin/hrd/summary");
+
+    return unwrapApiData(response.data, "Gagal mengambil ringkasan izin HRD");
+  } catch (error) {
+    throw toApiError(error, "Gagal mengambil ringkasan izin HRD");
+  }
+}
+
+export async function getHrdIzin({
+  page,
+  pageSize,
+  status,
+  tipe,
+  search,
+}: GetHrdIzinParams): Promise<PaginatedIzinResponse<HrdIzinItem>> {
+  try {
+    const response = await apiClient.get<
+      ApiEnvelope<PaginatedIzinResponse<HrdIzinItem>>
+    >("/izin/hrd", {
+      params: {
+        page,
+        limit: pageSize,
+        ...(status ? { status } : {}),
+        ...(tipe ? { tipe } : {}),
+        ...(search?.trim() ? { search: search.trim() } : {}),
+      },
+    });
+
+    return unwrapApiData(response.data, "Gagal mengambil data izin HRD");
+  } catch (error) {
+    throw toApiError(error, "Gagal mengambil data izin HRD");
+  }
+}
+
+export async function approveIzin(id: string): Promise<void> {
+  try {
+    const response = await apiClient.patch<ApiEnvelope<unknown>>(
+      `/izin/${id}/approve`,
+    );
+
+    assertApiSuccess(response.data, "Gagal menyetujui izin");
+  } catch (error) {
+    throw toApiError(error, "Gagal menyetujui izin");
+  }
+}
+
+export async function rejectIzin(
+  id: string,
+  alasanPenolakan: string,
+): Promise<void> {
+  try {
+    const response = await apiClient.patch<ApiEnvelope<unknown>>(
+      `/izin/${id}/reject`,
+      { alasanPenolakan },
+    );
+
+    assertApiSuccess(response.data, "Gagal menolak izin");
+  } catch (error) {
+    throw toApiError(error, "Gagal menolak izin");
+  }
 }

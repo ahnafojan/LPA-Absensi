@@ -1,11 +1,9 @@
+import type { SubmitIzinPayload } from "@/services/izinService";
+import { ClipboardList, FileText, X } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import {
-  ClipboardList,
-  FileText,
-  X,
-} from "lucide-react-native";
-import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,11 +15,8 @@ import {
   View,
 } from "react-native";
 
-import {
-  DatePickerField,
-  formatDateLabel,
-} from "@/components/ui/DatePickerField";
-import type { IzinItem, TipeIzin } from "@/services/izinService";
+import { DatePickerField } from "@/components/ui/DatePickerField";
+import type { TipeIzin } from "@/services/izinService";
 
 type PengajuanIzinForm = {
   keterangan: string;
@@ -32,7 +27,7 @@ type PengajuanIzinForm = {
 
 type PengajuanIzinModalProps = {
   onClose: () => void;
-  onSubmit: (item: IzinItem) => void;
+  onSubmit: (payload: SubmitIzinPayload) => void | Promise<void>;
   visible: boolean;
 };
 
@@ -47,14 +42,6 @@ const TIPE_OPTIONS: Array<{
   { label: "Lainnya", tipe: "lainnya" },
 ];
 
-const LABEL_BY_TIPE: Record<TipeIzin, string> = {
-  cuti: "Cuti Tahunan",
-  duka: "Izin Duka",
-  keperluan_pribadi: "Izin Keperluan Pribadi",
-  lainnya: "Izin Lainnya",
-  sakit: "Izin Sakit",
-};
-
 const EMPTY_FORM: PengajuanIzinForm = {
   keterangan: "",
   tanggalMulai: null,
@@ -68,35 +55,50 @@ export function PengajuanIzinModal({
   visible,
 }: PengajuanIzinModalProps) {
   const [form, setForm] = useState<PengajuanIzinForm>(EMPTY_FORM);
+  const [submitError, setSubmitError] = useState<string | undefined>();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const today = new Date();
   const isSubmitDisabled =
+    isSubmitting ||
     !form.tanggalMulai ||
     !form.tanggalSelesai ||
     form.keterangan.trim().length === 0;
 
   const handleClose = () => {
-    setForm(EMPTY_FORM);
-    onClose();
-  };
-
-  const handleSubmit = () => {
-    if (!form.tanggalMulai) {
+    if (isSubmitting) {
       return;
     }
 
-    const nextItem: IzinItem = {
-      id: `izin-${Date.now()}`,
-      label: LABEL_BY_TIPE[form.tipe],
-      status: "menunggu",
-      tanggalMulai: formatDateLabel(form.tanggalMulai),
-      tanggalSelesai: form.tanggalSelesai
-        ? formatDateLabel(form.tanggalSelesai)
-        : undefined,
-      tipe: form.tipe,
-    };
+    setForm(EMPTY_FORM);
+    setSubmitError(undefined);
+    onClose();
+  };
 
-    onSubmit(nextItem);
-    handleClose();
+  const handleSubmit = async () => {
+    if (!form.tanggalMulai || !form.tanggalSelesai) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError(undefined);
+
+    try {
+      await onSubmit({
+        tipe: form.tipe,
+        tanggalMulai: formatApiDate(form.tanggalMulai),
+        tanggalSelesai: formatApiDate(form.tanggalSelesai),
+        keterangan: form.keterangan.trim(),
+      });
+
+      setForm(EMPTY_FORM);
+      onClose();
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Gagal mengajukan izin",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -142,6 +144,7 @@ export function PengajuanIzinModal({
                   <Pressable
                     accessibilityRole="button"
                     key={option.tipe}
+                    disabled={isSubmitting}
                     onPress={() => {
                       setForm((currentForm) => ({
                         ...currentForm,
@@ -167,6 +170,7 @@ export function PengajuanIzinModal({
               label="Tanggal Mulai"
               minimumDate={today}
               onChange={(date) => {
+                setSubmitError(undefined);
                 setForm((currentForm) => ({
                   ...currentForm,
                   tanggalMulai: date,
@@ -185,6 +189,7 @@ export function PengajuanIzinModal({
               label="Tanggal Selesai"
               minimumDate={form.tanggalMulai ?? today}
               onChange={(date) => {
+                setSubmitError(undefined);
                 setForm((currentForm) => ({
                   ...currentForm,
                   tanggalSelesai: date,
@@ -198,6 +203,7 @@ export function PengajuanIzinModal({
               label="Keterangan"
               multiline
               onChangeText={(value) => {
+                setSubmitError(undefined);
                 setForm((currentForm) => ({
                   ...currentForm,
                   keterangan: value,
@@ -215,6 +221,10 @@ export function PengajuanIzinModal({
               </Text>
             </View>
 
+            {submitError ? (
+              <Text style={styles.errorText}>{submitError}</Text>
+            ) : null}
+
             <Pressable
               accessibilityRole="button"
               disabled={isSubmitDisabled}
@@ -224,7 +234,11 @@ export function PengajuanIzinModal({
                 isSubmitDisabled && styles.disabledButton,
               ]}
             >
-              <Text style={styles.submitText}>Kirim Pengajuan</Text>
+              {isSubmitting ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitText}>Kirim Pengajuan</Text>
+              )}
             </Pressable>
           </ScrollView>
         </View>
@@ -232,7 +246,13 @@ export function PengajuanIzinModal({
     </Modal>
   );
 }
+function formatApiDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
 
+  return `${year}-${month}-${day}`;
+}
 function FormField({
   icon,
   label,
@@ -297,6 +317,13 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     backgroundColor: "#C4C6D0",
+  },
+  errorText: {
+    color: "#E74C3C",
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 14,
+    textAlign: "center",
   },
   fieldGroup: {
     marginTop: 16,

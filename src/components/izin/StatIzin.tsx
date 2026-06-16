@@ -33,7 +33,11 @@ export function StatIzin({ totalIzin, sisaCuti }: StatIzinProps) {
     <View className="flex-row">
       <StatCard color={colors.accent} label="Total Izin" value={totalIzin} />
       <View className="w-4" />
-      <StatCard color={colors.success} label="Sisa Cuti" value={sisaCuti} />
+      <StatCard
+        color={colors.success}
+        label="Sisa Cuti Hari"
+        value={sisaCuti}
+      />
     </View>
   );
 }

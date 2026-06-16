@@ -70,11 +70,34 @@ const STATUS_THEME: Record<StatusIzin, StatusTheme> = {
 };
 
 function getTanggalIzin(item: IzinItemData) {
+  const tanggalMulai = formatDateLabel(item.tanggalMulai);
+
   if (item.tanggalSelesai) {
-    return `${item.tanggalMulai} - ${item.tanggalSelesai}`;
+    return `${tanggalMulai} - ${formatDateLabel(item.tanggalSelesai)}`;
   }
 
-  return item.tanggalMulai;
+  return tanggalMulai;
+}
+
+function formatDateLabel(value: string) {
+  const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!dateOnlyPattern.test(value)) {
+    return value;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function TypeIcon({ tipe, color }: { tipe: TipeIzin; color: string }) {

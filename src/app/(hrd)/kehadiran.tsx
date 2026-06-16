@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,9 +19,18 @@ import {
   View,
 } from "react-native";
 
+import { PaginationControls } from "@/components/ui/PaginationControls";
+import { RefreshableScrollView } from "@/components/ui/RefreshableScrollView";
+import {
+  getRealtimeAttendance,
+  getTodaySummary,
+  type AttendanceRecord,
+  type AttendanceStatusApi,
+  type TodaySummary,
+} from "@/services/attendanceService";
 import { shadows } from "@/styles/shadows";
 
-type AttendanceStatus = "Hadir" | "Terlambat" | "Izin" | "Belum Absen";
+type AttendanceStatus = "Hadir" | "Terlambat" | "Izin" | "Alfa" | "Belum Absen";
 type AttendanceFilter = "Semua" | AttendanceStatus;
 
 type AttendanceItem = {
@@ -42,101 +52,24 @@ type SummaryMetricProps = {
   value: number;
 };
 
+const PAGE_SIZE = 10;
+
 const FILTERS: AttendanceFilter[] = [
   "Semua",
   "Hadir",
   "Terlambat",
   "Izin",
+  "Alfa",
   "Belum Absen",
 ];
 
-const ATTENDANCE_ITEMS: AttendanceItem[] = [
-  {
-    id: "emp-001",
-    initials: "AS",
-    name: "Andi Saputra",
-    nik: "202301081",
-    unit: "Produksi - Line 4",
-    shift: "Pagi",
-    checkIn: "06.54",
-    status: "Hadir",
-    avatarColor: "#1A3C6E",
-  },
-  {
-    id: "emp-002",
-    initials: "BK",
-    name: "Budi Kusuma",
-    nik: "202301082",
-    unit: "Logistik",
-    shift: "Pagi",
-    checkIn: "07.18",
-    status: "Terlambat",
-    avatarColor: "#004721",
-  },
-  {
-    id: "emp-003",
-    initials: "CT",
-    name: "Citra Triana",
-    nik: "202301083",
-    unit: "HR & Admin",
-    shift: "Pagi",
-    status: "Izin",
-    avatarColor: "#8AA8E0",
-  },
-  {
-    id: "emp-004",
-    initials: "DR",
-    name: "Dedi Riswan",
-    nik: "202301084",
-    unit: "Quality Control",
-    shift: "Siang",
-    status: "Belum Absen",
-    avatarColor: "#ABC7FF",
-  },
-  {
-    id: "emp-005",
-    initials: "EM",
-    name: "Eka Mahendra",
-    nik: "202301085",
-    unit: "Produksi - Line 2",
-    shift: "Pagi",
-    checkIn: "06.49",
-    status: "Hadir",
-    avatarColor: "#1A3C6E",
-  },
-  {
-    id: "emp-006",
-    initials: "RA",
-    name: "Rina Aprilia",
-    nik: "202301086",
-    unit: "Produksi - Line 1",
-    shift: "Malam",
-    checkIn: "22.53",
-    status: "Hadir",
-    avatarColor: "#004721",
-  },
-  {
-    id: "emp-007",
-    initials: "FN",
-    name: "Fajar Nugroho",
-    nik: "202301087",
-    unit: "Gudang Material",
-    shift: "Siang",
-    checkIn: "15.16",
-    status: "Terlambat",
-    avatarColor: "#1A3C6E",
-  },
-  {
-    id: "emp-008",
-    initials: "ML",
-    name: "Mega Larasati",
-    nik: "202301088",
-    unit: "Quality Control",
-    shift: "Pagi",
-    status: "Belum Absen",
-    avatarColor: "#8AA8E0",
-  },
-];
+const EMPTY_SUMMARY: TodaySummary = {
+  alfa: 0,
+  belumAbsen: 0,
+  hadir: 0,
+  izin: 0,
+  terlambat: 0,
+};
 
 function getStatusStyle(status: AttendanceStatus) {
   if (status === "Hadir") {
@@ -160,9 +93,124 @@ function getStatusStyle(status: AttendanceStatus) {
     };
   }
 
+  if (status === "Alfa") {
+    return {
+      backgroundColor: "rgba(231, 76, 60, 0.1)",
+      color: "#B23B32",
+    };
+  }
+
   return {
     backgroundColor: "rgba(26, 60, 110, 0.08)",
     color: "#5C667A",
+  };
+}
+
+function getInitials(name: string) {
+  return name
+    .split(/[.\s_-]/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function getStatusLabel(status?: AttendanceStatusApi): AttendanceStatus {
+  if (status === "TERLAMBAT") {
+    return "Terlambat";
+  }
+
+  if (status === "IZIN") {
+    return "Izin";
+  }
+
+  if (status === "ALFA") {
+    return "Alfa";
+  }
+
+  if (status === "BELUM_ABSEN") {
+    return "Belum Absen";
+  }
+
+  return "Hadir";
+}
+
+function getStatusParam(filter: AttendanceFilter): AttendanceStatusApi | undefined {
+  if (filter === "Hadir") {
+    return "HADIR";
+  }
+
+  if (filter === "Terlambat") {
+    return "TERLAMBAT";
+  }
+
+  if (filter === "Izin") {
+    return "IZIN";
+  }
+
+  if (filter === "Alfa") {
+    return "ALFA";
+  }
+
+  if (filter === "Belum Absen") {
+    return "BELUM_ABSEN";
+  }
+
+  return undefined;
+}
+
+function getAvatarColor(status: AttendanceStatus) {
+  if (status === "Hadir") {
+    return "#1A3C6E";
+  }
+
+  if (status === "Terlambat" || status === "Alfa") {
+    return "#B23B32";
+  }
+
+  if (status === "Izin") {
+    return "#A66700";
+  }
+
+  return "#8AA8E0";
+}
+
+function formatTime(value?: string | null) {
+  if (!value) {
+    return undefined;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  return date
+    .toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      hour12: false,
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    })
+    .replace(":", ".");
+}
+
+function toAttendanceItem(record: AttendanceRecord, index: number): AttendanceItem {
+  const name = record.employee?.namaLengkap?.trim() || "Tanpa Nama";
+  const status = getStatusLabel(record.status);
+
+  return {
+    avatarColor: getAvatarColor(status),
+    checkIn: formatTime(record.checkInAt),
+    id: record.id || record.employee?.id || `attendance-${index}`,
+    initials: getInitials(name),
+    name,
+    nik: record.employee?.nik || "-",
+    shift: record.shift?.name || "-",
+    status,
+    unit: record.employee?.divisi?.name || "-",
   };
 }
 
@@ -252,35 +300,96 @@ function SummaryMetric({
 
 export default function HrdKehadiranScreen() {
   const [activeFilter, setActiveFilter] = useState<AttendanceFilter>("Semua");
+  const [searchText, setSearchText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [attendanceItems, setAttendanceItems] = useState<AttendanceItem[]>([]);
+  const [attendanceTotal, setAttendanceTotal] = useState(0);
+  const [summary, setSummary] = useState<TodaySummary>(EMPTY_SUMMARY);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>();
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const filteredItems = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((currentKey) => currentKey + 1);
+  }, []);
 
-    return ATTENDANCE_ITEMS.filter((item) => {
-      const matchesFilter =
-        activeFilter === "Semua" || item.status === activeFilter;
-      const matchesSearch =
-        normalizedQuery.length === 0 ||
-        item.name.toLowerCase().includes(normalizedQuery) ||
-        item.nik.includes(normalizedQuery) ||
-        item.unit.toLowerCase().includes(normalizedQuery);
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setPage(1);
+      setSearchQuery(searchText.trim());
+    }, 350);
 
-      return matchesFilter && matchesSearch;
-    });
-  }, [activeFilter, searchQuery]);
+    return () => {
+      clearTimeout(timeoutId);
+    };
+  }, [searchText]);
 
-  const hadirCount = ATTENDANCE_ITEMS.filter(
-    (item) => item.status === "Hadir",
-  ).length;
-  const lateCount = ATTENDANCE_ITEMS.filter(
-    (item) => item.status === "Terlambat",
-  ).length;
+  useEffect(() => {
+    let isActive = true;
+
+    async function fetchAttendance() {
+      setIsLoading(true);
+      setErrorMessage(undefined);
+
+      try {
+        const [summaryResponse, realtimeResponse] = await Promise.all([
+          getTodaySummary(),
+          getRealtimeAttendance({
+            page,
+            pageSize: PAGE_SIZE,
+            search: searchQuery,
+            status: getStatusParam(activeFilter),
+          }),
+        ]);
+
+        if (!isActive) {
+          return;
+        }
+
+        setSummary(summaryResponse);
+        setAttendanceItems(realtimeResponse.items.map(toAttendanceItem));
+        setAttendanceTotal(realtimeResponse.total);
+      } catch (error) {
+        if (!isActive) {
+          return;
+        }
+
+        setSummary(EMPTY_SUMMARY);
+        setAttendanceItems([]);
+        setAttendanceTotal(0);
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Gagal mengambil data kehadiran",
+        );
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void fetchAttendance();
+
+    return () => {
+      isActive = false;
+    };
+  }, [activeFilter, page, refreshKey, searchQuery]);
+
+  const monitoredTotal =
+    summary.hadir +
+    summary.terlambat +
+    summary.izin +
+    summary.alfa +
+    summary.belumAbsen;
 
   return (
-    <ScrollView
+    <RefreshableScrollView
       className="flex-1 bg-[#F4F6FA]"
       contentContainerClassName="px-5 pb-8 pt-6"
+      isRefreshing={isLoading}
+      onRefresh={handleRefresh}
       showsVerticalScrollIndicator={false}
     >
       <Pressable
@@ -310,19 +419,19 @@ export default function HrdKehadiranScreen() {
             icon={UsersRound}
             iconColor="#FFFFFF"
             label="Terpantau"
-            value={ATTENDANCE_ITEMS.length}
+            value={monitoredTotal}
           />
           <SummaryMetric
             icon={CircleCheck}
             iconColor="#7EFBA4"
             label="Hadir"
-            value={hadirCount}
+            value={summary.hadir}
           />
           <SummaryMetric
             icon={Clock}
             iconColor="#FFB955"
             label="Terlambat"
-            value={lateCount}
+            value={summary.terlambat}
           />
         </View>
       </View>
@@ -331,10 +440,10 @@ export default function HrdKehadiranScreen() {
         <Search color="#6B7280" size={20} strokeWidth={2.4} />
         <TextInput
           style={styles.searchInput}
-          onChangeText={setSearchQuery}
+          onChangeText={setSearchText}
           placeholder="Cari nama, NIK, atau divisi"
           placeholderTextColor="#8A94A6"
-          value={searchQuery}
+          value={searchText}
         />
         <SlidersHorizontal color="#1A3C6E" size={20} strokeWidth={2.4} />
       </View>
@@ -353,6 +462,7 @@ export default function HrdKehadiranScreen() {
               accessibilityRole="button"
               key={filter}
               onPress={() => {
+                setPage(1);
                 setActiveFilter(filter);
               }}
               style={[styles.filterChip, isActive && styles.activeFilterChip]}
@@ -376,17 +486,54 @@ export default function HrdKehadiranScreen() {
             Daftar Kehadiran
           </Text>
           <Text className="text-[13px] font-bold text-[#5C667A]">
-            {filteredItems.length} data
+            {attendanceTotal} data
           </Text>
         </View>
 
-        {filteredItems.map((item, index) => (
-          <View className={index === 0 ? "" : "mt-4"} key={item.id}>
-            <AttendanceRow item={item} />
+        {isLoading ? (
+          <View className="items-center rounded-[16px] bg-white p-6">
+            <ActivityIndicator color="#1A3C6E" />
+            <Text className="mt-3 text-[14px] font-bold text-[#5C667A]">
+              Memuat data kehadiran...
+            </Text>
           </View>
-        ))}
+        ) : errorMessage ? (
+          <View className="rounded-[16px] bg-white p-6">
+            <Text className="text-center text-[14px] font-bold text-[#E74C3C]">
+              {errorMessage}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              className="mt-4 h-11 items-center justify-center rounded-[12px] bg-[#D7E3FF]"
+              onPress={handleRefresh}
+            >
+              <Text className="text-[14px] font-bold text-[#1A3C6E]">
+                Muat ulang
+              </Text>
+            </Pressable>
+          </View>
+        ) : attendanceItems.length > 0 ? (
+          attendanceItems.map((item, index) => (
+            <View className={index === 0 ? "" : "mt-4"} key={item.id}>
+              <AttendanceRow item={item} />
+            </View>
+          ))
+        ) : (
+          <View className="rounded-[16px] bg-white p-6">
+            <Text className="text-center text-[14px] font-bold text-[#5C667A]">
+              Tidak ada data kehadiran sesuai pencarian.
+            </Text>
+          </View>
+        )}
+
+        <PaginationControls
+          onPageChange={setPage}
+          page={page}
+          pageSize={PAGE_SIZE}
+          totalItems={attendanceTotal}
+        />
       </View>
-    </ScrollView>
+    </RefreshableScrollView>
   );
 }
 

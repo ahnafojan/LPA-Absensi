@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { router, type Href } from "expo-router";
 
+import type { MyMonthlyRecap } from "@/services/attendanceService";
 import { colors } from "@/styles/colors";
 import { shadows } from "@/styles/shadows";
 
@@ -12,13 +13,22 @@ interface RekapItem {
 
 const REKAP_DETAIL_HREF = "/(karyawan)/rekap" as Href;
 
-export function RekapBulan() {
-  // TODO: ambil dari API.
+type RekapBulanProps = {
+  errorMessage?: string;
+  isLoading?: boolean;
+  recap?: MyMonthlyRecap | null;
+};
+
+export function RekapBulan({
+  errorMessage,
+  isLoading = false,
+  recap,
+}: RekapBulanProps) {
   const rekapItems: RekapItem[] = [
-    { label: "Hadir", value: 18, color: colors.success },
-    { label: "Terlambat", value: 2, color: colors.danger },
-    { label: "Izin", value: 1, color: colors.accent },
-    { label: "Alfa", value: 0, color: colors.icon },
+    { label: "Hadir", value: recap?.hadir ?? 0, color: colors.success },
+    { label: "Terlambat", value: recap?.terlambat ?? 0, color: colors.danger },
+    { label: "Izin", value: recap?.izin ?? 0, color: colors.accent },
+    { label: "Alfa", value: recap?.alfa ?? 0, color: colors.icon },
   ];
 
   return (
@@ -37,6 +47,12 @@ export function RekapBulan() {
         </Pressable>
       </View>
 
+      {errorMessage ? (
+        <Text className="mb-4 text-[13px] font-semibold text-[#E74C3C]">
+          {errorMessage}
+        </Text>
+      ) : null}
+
       <View className="flex-row flex-wrap justify-between">
         {rekapItems.map((item) => (
           <View
@@ -51,7 +67,7 @@ export function RekapBulan() {
               className="mt-3 text-[28px] font-bold"
               style={{ color: item.color }}
             >
-              {item.value}
+              {isLoading ? "..." : item.value}
             </Text>
           </View>
         ))}

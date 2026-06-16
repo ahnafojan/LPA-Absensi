@@ -34,6 +34,11 @@ const PILL_THEME: Record<RiwayatItemData["tipe"], PillTheme> = {
     backgroundColor: "#F3F4F6",
     textColor: "#6B7280",
   },
+  belum_absen: {
+    label: "BELUM",
+    backgroundColor: "#EAF1FF",
+    textColor: "#1A3C6E",
+  },
 };
 
 function getTanggalAngka(tanggal: string) {

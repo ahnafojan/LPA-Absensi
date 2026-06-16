@@ -1,151 +1,171 @@
+import {
+  getMyAttendanceHistory,
+  getMyMonthlyRecap,
+  type AttendanceRecord,
+  type AttendanceStatusApi,
+} from "@/services/attendanceService";
+
+export type RiwayatTipe =
+  | "hadir"
+  | "terlambat"
+  | "izin"
+  | "alfa"
+  | "belum_absen";
+
 export interface RiwayatItem {
-  id: string;
-  tanggal: string;
   bulanSingkat: string;
-  tipe: "hadir" | "terlambat" | "izin" | "alfa";
+  id: string;
   jamMasuk?: string;
   jamPulang?: string;
   keterangan?: string;
+  tanggal: string;
+  tipe: RiwayatTipe;
 }
 
 export interface RekapBulanan {
+  alfa: number;
+  belumAbsen: number;
   bulan: string;
-  totalHadir: number;
-  terlambat: number;
   izin: number;
   performa: string;
+  terlambat: number;
+  totalHadir: number;
 }
 
-export async function getRekapBulanan(): Promise<RekapBulanan> {
-  // TODO: ganti dengan axios.get('/api/rekap') saat backend siap
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 300);
-  });
+export type RiwayatDetailParams = {
+  page: number;
+  pageSize: number;
+  status?: AttendanceStatusApi;
+};
 
+export type RiwayatDetailResponse = {
+  items: RiwayatItem[];
+  total: number;
+};
+
+const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  month: "short",
+  timeZone: "Asia/Jakarta",
+});
+
+function formatTime(value?: string | null) {
+  if (!value) {
+    return undefined;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  return date.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    hour12: false,
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  });
+}
+
+function getTanggal(value?: string) {
+  if (!value) {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value.slice(0, 10);
+  }
+
+  return date.toISOString().slice(0, 10);
+}
+
+function getBulanSingkat(value?: string) {
+  const date = value ? new Date(value) : new Date();
+
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+
+  return MONTH_SHORT_FORMATTER.format(date).toUpperCase().replace(".", "");
+}
+
+function getRiwayatTipe(status?: AttendanceStatusApi): RiwayatTipe {
+  if (status === "TERLAMBAT") {
+    return "terlambat";
+  }
+
+  if (status === "IZIN") {
+    return "izin";
+  }
+
+  if (status === "ALFA") {
+    return "alfa";
+  }
+
+  if (status === "BELUM_ABSEN") {
+    return "belum_absen";
+  }
+
+  return "hadir";
+}
+
+function getPerforma(hadir: number, terlambat: number, alfa: number) {
+  if (alfa > 0) {
+    return "Perlu Perhatian";
+  }
+
+  if (terlambat > 2) {
+    return "Perlu Perbaikan";
+  }
+
+  if (hadir > 0) {
+    return "Performa Baik";
+  }
+
+  return "Belum ada data";
+}
+
+function toRiwayatItem(record: AttendanceRecord, index: number): RiwayatItem {
   return {
-    bulan: "Oktober 2025",
-    totalHadir: 22,
-    terlambat: 2,
-    izin: 1,
-    performa: "Performa Sangat Baik",
+    bulanSingkat: getBulanSingkat(record.date),
+    id: record.id || `riwayat-${record.date ?? index}`,
+    jamMasuk: formatTime(record.checkInAt),
+    jamPulang: formatTime(record.checkOutAt),
+    keterangan: record.note ?? record.shift?.name ?? undefined,
+    tanggal: getTanggal(record.date),
+    tipe: getRiwayatTipe(record.status),
   };
 }
 
-export async function getRiwayatDetail(): Promise<RiwayatItem[]> {
-  // TODO: ganti dengan axios.get('/api/rekap') saat backend siap
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 300);
+export async function getRekapBulanan(month: string): Promise<RekapBulanan> {
+  const recap = await getMyMonthlyRecap(month);
+
+  return {
+    alfa: recap.alfa,
+    belumAbsen: recap.belumAbsen,
+    bulan: recap.month,
+    izin: recap.izin,
+    performa: getPerforma(recap.hadir, recap.terlambat, recap.alfa),
+    terlambat: recap.terlambat,
+    totalHadir: recap.hadir,
+  };
+}
+
+export async function getRiwayatDetail({
+  page,
+  pageSize,
+  status,
+}: RiwayatDetailParams): Promise<RiwayatDetailResponse> {
+  const response = await getMyAttendanceHistory({
+    page,
+    pageSize,
+    status,
   });
 
-  return [
-    {
-      id: "riwayat-1",
-      tanggal: "2025-10-03",
-      bulanSingkat: "OKT",
-      tipe: "hadir",
-      jamMasuk: "07:15",
-      jamPulang: "16:00",
-    },
-    {
-      id: "riwayat-2",
-      tanggal: "2025-10-02",
-      bulanSingkat: "OKT",
-      tipe: "terlambat",
-      jamMasuk: "08:05",
-      jamPulang: "16:00",
-    },
-    {
-      id: "riwayat-3",
-      tanggal: "2025-10-01",
-      bulanSingkat: "OKT",
-      tipe: "hadir",
-      jamMasuk: "07:22",
-      jamPulang: "16:05",
-    },
-    {
-      id: "riwayat-4",
-      tanggal: "2025-09-30",
-      bulanSingkat: "SEP",
-      tipe: "izin",
-      keterangan: "Urusan Keluarga",
-    },
-    {
-      id: "riwayat-5",
-      tanggal: "2025-09-29",
-      bulanSingkat: "SEP",
-      tipe: "hadir",
-      jamMasuk: "07:10",
-      jamPulang: "16:02",
-    },
-    {
-      id: "riwayat-6",
-      tanggal: "2025-09-28",
-      bulanSingkat: "SEP",
-      tipe: "alfa",
-      keterangan: "Tidak ada absensi",
-    },
-    {
-      id: "riwayat-7",
-      tanggal: "2025-09-27",
-      bulanSingkat: "SEP",
-      tipe: "hadir",
-      jamMasuk: "07:05",
-      jamPulang: "16:00",
-    },
-    {
-      id: "riwayat-8",
-      tanggal: "2025-09-26",
-      bulanSingkat: "SEP",
-      tipe: "terlambat",
-      jamMasuk: "08:12",
-      jamPulang: "16:08",
-    },
-    {
-      id: "riwayat-9",
-      tanggal: "2025-09-25",
-      bulanSingkat: "SEP",
-      tipe: "hadir",
-      jamMasuk: "07:18",
-      jamPulang: "16:01",
-    },
-    {
-      id: "riwayat-10",
-      tanggal: "2025-09-24",
-      bulanSingkat: "SEP",
-      tipe: "izin",
-      keterangan: "Sakit",
-    },
-    {
-      id: "riwayat-11",
-      tanggal: "2025-09-23",
-      bulanSingkat: "SEP",
-      tipe: "hadir",
-      jamMasuk: "07:00",
-      jamPulang: "16:00",
-    },
-    {
-      id: "riwayat-12",
-      tanggal: "2025-09-22",
-      bulanSingkat: "SEP",
-      tipe: "terlambat",
-      jamMasuk: "08:03",
-      jamPulang: "16:10",
-    },
-    {
-      id: "riwayat-13",
-      tanggal: "2025-09-21",
-      bulanSingkat: "SEP",
-      tipe: "hadir",
-      jamMasuk: "07:08",
-      jamPulang: "16:04",
-    },
-    {
-      id: "riwayat-14",
-      tanggal: "2025-09-20",
-      bulanSingkat: "SEP",
-      tipe: "hadir",
-      jamMasuk: "07:12",
-      jamPulang: "16:00",
-    },
-  ];
+  return {
+    items: response.items.map(toRiwayatItem),
+    total: response.total,
+  };
 }

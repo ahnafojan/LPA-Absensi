@@ -1,17 +1,19 @@
-import { useState } from "react";
 import {
   Briefcase,
   Building2,
   Hash,
   Lock,
   Plus,
+  RefreshCw,
   Search,
   User,
   UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react-native";
+import { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -23,6 +25,14 @@ import {
   View,
 } from "react-native";
 
+import { PaginationControls } from "@/components/ui/PaginationControls";
+import { RefreshableScrollView } from "@/components/ui/RefreshableScrollView";
+import {
+  createEmployee,
+  getEmployees,
+  type CreatedEmployee,
+} from "@/services/employeeService";
+import { useAuthStore } from "@/store/authStore";
 import { shadows } from "@/styles/shadows";
 
 type EmployeeStatus = "Aktif" | "Cuti" | "Perlu Review";
@@ -31,11 +41,10 @@ type EmployeeItem = {
   id: string;
   initials: string;
   name: string;
-  username: string;
-  password: string;
   divisi: string;
   jabatan: string;
   nik: string;
+  username: string;
   status: EmployeeStatus;
 };
 
@@ -48,65 +57,9 @@ type EmployeeFormState = {
   nik: string;
 };
 
-const BASE_EMPLOYEE_TOTAL = 1248;
+type EmployeeFormErrors = Partial<Record<keyof EmployeeFormState, string>>;
 
-const INITIAL_EMPLOYEES: EmployeeItem[] = [
-  {
-    id: "emp-001",
-    initials: "AS",
-    name: "Andi Saputra",
-    username: "andi.saputra",
-    password: "123",
-    divisi: "Produksi - Line 4",
-    jabatan: "Operator",
-    nik: "202301081",
-    status: "Aktif",
-  },
-  {
-    id: "emp-002",
-    initials: "BK",
-    name: "Budi Kusuma",
-    username: "budi.kusuma",
-    password: "123",
-    divisi: "Logistik",
-    jabatan: "Staff",
-    nik: "202301082",
-    status: "Perlu Review",
-  },
-  {
-    id: "emp-003",
-    initials: "CT",
-    name: "Citra Triana",
-    username: "citra.triana",
-    password: "123",
-    divisi: "HR & Admin",
-    jabatan: "Admin",
-    nik: "202301083",
-    status: "Aktif",
-  },
-  {
-    id: "emp-004",
-    initials: "DR",
-    name: "Dedi Riswan",
-    username: "dedi.riswan",
-    password: "123",
-    divisi: "Quality Control",
-    jabatan: "Inspector",
-    nik: "202301084",
-    status: "Cuti",
-  },
-  {
-    id: "emp-005",
-    initials: "EM",
-    name: "Eka Mahendra",
-    username: "eka.mahendra",
-    password: "123",
-    divisi: "Produksi - Line 2",
-    jabatan: "Operator",
-    nik: "202301085",
-    status: "Aktif",
-  },
-];
+const PAGE_SIZE = 10;
 
 const EMPTY_FORM: EmployeeFormState = {
   namaLengkap: "",
@@ -138,6 +91,22 @@ function getStatusStyle(status: EmployeeStatus) {
   };
 }
 
+function getStatusLabel(status?: string): EmployeeStatus {
+  const normalizedStatus = String(status ?? "")
+    .trim()
+    .toUpperCase();
+
+  if (normalizedStatus === "AKTIF" || normalizedStatus === "ACTIVE") {
+    return "Aktif";
+  }
+
+  if (normalizedStatus === "CUTI") {
+    return "Cuti";
+  }
+
+  return "Perlu Review";
+}
+
 function getInitials(name: string) {
   return name
     .split(/[.\s_-]/)
@@ -148,7 +117,39 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
+function getReferenceName(value: CreatedEmployee["divisi"]) {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  return value?.name ?? "";
+}
+
+function toEmployeeItem(employee: CreatedEmployee, index = 0): EmployeeItem {
+  const name =
+    employee.namaLengkap?.trim() || employee.name?.trim() || "Tanpa Nama";
+
+  return {
+    divisi: getReferenceName(employee.divisi) || "-",
+    id:
+      employee.id ||
+      employee.user?.id ||
+      employee.nik ||
+      employee.username ||
+      `emp-${Date.now()}-${index}`,
+    initials: getInitials(name),
+    jabatan: getReferenceName(employee.jabatan) || "-",
+    name,
+    nik: employee.nik || "-",
+    status: getStatusLabel(employee.status ?? undefined),
+    username: employee.user?.username || employee.username || "-",
+  };
+}
+
 function FormInput({
+  autoCapitalize = "none",
+  editable = true,
+  error,
   icon: Icon,
   label,
   onChangeText,
@@ -156,6 +157,9 @@ function FormInput({
   secureTextEntry,
   value,
 }: {
+  autoCapitalize?: "characters" | "none" | "sentences" | "words";
+  editable?: boolean;
+  error?: string;
   icon: LucideIcon;
   label: string;
   onChangeText: (text: string) => void;
@@ -168,12 +172,17 @@ function FormInput({
       <Text className="mb-2 text-[13px] font-bold uppercase text-[#667899]">
         {label}
       </Text>
-      <View className="h-[54px] flex-row items-center rounded-[12px] border border-[#E5E7EB] bg-white px-4">
+      <View
+        className={`h-[54px] flex-row items-center rounded-[12px] border bg-white px-4 ${
+          error ? "border-[#E74C3C]" : "border-[#E5E7EB]"
+        }`}
+      >
         <Icon color="#6B7280" size={21} strokeWidth={2.3} />
         <TextInput
-          autoCapitalize="none"
+          autoCapitalize={autoCapitalize}
           autoCorrect={false}
           className="ml-3 flex-1 text-[16px] font-medium text-[#1A1A2E]"
+          editable={editable}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor="#8A94A6"
@@ -181,31 +190,46 @@ function FormInput({
           value={value}
         />
       </View>
+      {error ? (
+        <Text className="mt-1 text-[12px] font-medium text-[#E74C3C]">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 function AddEmployeeModal({
+  errors,
   form,
+  isSubmitting,
   onChange,
   onClose,
   onSubmit,
+  submitError,
   visible,
 }: {
+  errors: EmployeeFormErrors;
   form: EmployeeFormState;
+  isSubmitting: boolean;
   onChange: (field: keyof EmployeeFormState, value: string) => void;
   onClose: () => void;
   onSubmit: () => void;
+  submitError?: string;
   visible: boolean;
 }) {
-  const isSubmitDisabled = Object.values(form).some(
-    (value) => value.trim().length === 0,
-  );
+  const isSubmitDisabled =
+    isSubmitting ||
+    Object.values(form).some((value) => value.trim().length === 0);
 
   return (
     <Modal
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        if (!isSubmitting) {
+          onClose();
+        }
+      }}
       transparent
       visible={visible}
     >
@@ -220,7 +244,7 @@ function AddEmployeeModal({
                 Tambah Karyawan
               </Text>
               <Text className="mt-1 text-[14px] font-medium text-[#5C667A]">
-                Data user dibuat statis untuk UI awal.
+                Data yang ditambahkan untuk keperluan login user.
               </Text>
             </View>
 
@@ -228,6 +252,7 @@ function AddEmployeeModal({
               accessibilityLabel="Tutup form tambah karyawan"
               accessibilityRole="button"
               className="h-11 w-11 items-center justify-center rounded-full bg-white"
+              disabled={isSubmitting}
               onPress={onClose}
             >
               <X color="#1A3C6E" size={22} strokeWidth={2.5} />
@@ -240,8 +265,11 @@ function AddEmployeeModal({
             showsVerticalScrollIndicator={false}
           >
             <FormInput
+              autoCapitalize="words"
+              editable={!isSubmitting}
+              error={errors.namaLengkap}
               icon={User}
-              label="Nama Panjang"
+              label="Nama Lengkap"
               onChangeText={(value) => {
                 onChange("namaLengkap", value);
               }}
@@ -249,6 +277,8 @@ function AddEmployeeModal({
               value={form.namaLengkap}
             />
             <FormInput
+              editable={!isSubmitting}
+              error={errors.username}
               icon={User}
               label="Username"
               onChangeText={(value) => {
@@ -258,6 +288,8 @@ function AddEmployeeModal({
               value={form.username}
             />
             <FormInput
+              editable={!isSubmitting}
+              error={errors.password}
               icon={Lock}
               label="Password"
               onChangeText={(value) => {
@@ -268,6 +300,8 @@ function AddEmployeeModal({
               value={form.password}
             />
             <FormInput
+              editable={!isSubmitting}
+              error={errors.divisi}
               icon={Building2}
               label="Divisi"
               onChangeText={(value) => {
@@ -277,6 +311,8 @@ function AddEmployeeModal({
               value={form.divisi}
             />
             <FormInput
+              editable={!isSubmitting}
+              error={errors.jabatan}
               icon={Briefcase}
               label="Jabatan"
               onChangeText={(value) => {
@@ -286,6 +322,8 @@ function AddEmployeeModal({
               value={form.jabatan}
             />
             <FormInput
+              editable={!isSubmitting}
+              error={errors.nik}
               icon={Hash}
               label="NIK"
               onChangeText={(value) => {
@@ -300,10 +338,15 @@ function AddEmployeeModal({
                 Foto profil
               </Text>
               <Text className="mt-1 text-[13px] font-medium leading-5 text-[#5C667A]">
-                Foto dapat ditambahkan setelah user login. Batas ukuran yang
-                disiapkan untuk validasi adalah maksimal 1 MB.
+                Foto dapat ditambahkan setelah user login.
               </Text>
             </View>
+
+            {submitError ? (
+              <Text className="mt-4 text-center text-[13px] font-semibold text-[#E74C3C]">
+                {submitError}
+              </Text>
+            ) : null}
 
             <Pressable
               accessibilityRole="button"
@@ -314,7 +357,11 @@ function AddEmployeeModal({
                 backgroundColor: isSubmitDisabled ? "#C4C6D0" : "#1A3C6E",
               }}
             >
-              <Text className="text-[16px] font-bold text-white">Simpan</Text>
+              {isSubmitting ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text className="text-[16px] font-bold text-white">Simpan</Text>
+              )}
             </Pressable>
           </ScrollView>
         </View>
@@ -338,7 +385,9 @@ function EmployeeRow({
       style={showDivider ? styles.rowDivider : undefined}
     >
       <View className="h-[52px] w-[52px] items-center justify-center rounded-full bg-[#1A3C6E]">
-        <Text className="text-[16px] font-bold text-white">{item.initials}</Text>
+        <Text className="text-[16px] font-bold text-white">
+          {item.initials}
+        </Text>
       </View>
 
       <View className="mx-4 flex-1">
@@ -369,54 +418,234 @@ function EmployeeRow({
 }
 
 export default function HrdKaryawanScreen() {
-  const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
+  const role = useAuthStore((state) => state.role);
+  const [employees, setEmployees] = useState<EmployeeItem[]>([]);
+  const [employeeTotal, setEmployeeTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [searchText, setSearchText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isLoadingEmployees, setIsLoadingEmployees] = useState(true);
+  const [listError, setListError] = useState<string | undefined>();
+  const [reloadKey, setReloadKey] = useState(0);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<EmployeeFormState>(EMPTY_FORM);
-  const employeeTotal =
-    BASE_EMPLOYEE_TOTAL + employees.length - INITIAL_EMPLOYEES.length;
+  const [formErrors, setFormErrors] = useState<EmployeeFormErrors>({});
+  const [submitError, setSubmitError] = useState<string | undefined>();
+  const [successMessage, setSuccessMessage] = useState<string | undefined>();
+
+  const refreshEmployeeList = useCallback(() => {
+    setReloadKey((currentKey) => currentKey + 1);
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setPage(1);
+      setSearchQuery(searchText.trim());
+    }, 350);
+
+    return () => {
+      clearTimeout(timeoutId);
+    };
+  }, [searchText]);
+
+  useEffect(() => {
+    if (!isHydrated || role !== "hrd") {
+      return;
+    }
+
+    let isActive = true;
+
+    async function fetchEmployees() {
+      setIsLoadingEmployees(true);
+      setListError(undefined);
+
+      try {
+        const response = await getEmployees({
+          page,
+          pageSize: PAGE_SIZE,
+          search: searchQuery,
+        });
+
+        if (!isActive) {
+          return;
+        }
+
+        setEmployees(response.employees.map(toEmployeeItem));
+        setEmployeeTotal(response.total);
+      } catch (error) {
+        if (!isActive) {
+          return;
+        }
+
+        setEmployees([]);
+        setEmployeeTotal(0);
+        setListError(
+          error instanceof Error
+            ? error.message
+            : "Gagal mengambil data karyawan",
+        );
+      } finally {
+        if (isActive) {
+          setIsLoadingEmployees(false);
+        }
+      }
+    }
+
+    void fetchEmployees();
+
+    return () => {
+      isActive = false;
+    };
+  }, [isHydrated, page, reloadKey, role, searchQuery]);
 
   const handleChange = (field: keyof EmployeeFormState, value: string) => {
+    setSubmitError(undefined);
+    setSuccessMessage(undefined);
+    setFormErrors((currentErrors) => {
+      if (!currentErrors[field]) {
+        return currentErrors;
+      }
+
+      const nextErrors = { ...currentErrors };
+      delete nextErrors[field];
+
+      return nextErrors;
+    });
     setForm((currentForm) => ({
       ...currentForm,
       [field]: value,
     }));
   };
 
-  const handleCloseModal = () => {
+  const resetAddModal = () => {
     setIsAddModalVisible(false);
     setForm(EMPTY_FORM);
+    setFormErrors({});
+    setSubmitError(undefined);
   };
 
-  const handleSubmit = () => {
+  const handleCloseModal = () => {
+    if (isSubmitting) {
+      return;
+    }
+
+    resetAddModal();
+  };
+
+  const validateForm = () => {
     const namaLengkap = form.namaLengkap.trim();
     const username = form.username.trim();
-    const newEmployee: EmployeeItem = {
-      id: `emp-${Date.now()}`,
-      initials: getInitials(namaLengkap),
-      name: namaLengkap,
-      username,
-      password: form.password.trim(),
-      divisi: form.divisi.trim(),
-      jabatan: form.jabatan.trim(),
-      nik: form.nik.trim(),
-      status: "Aktif",
-    };
+    const password = form.password.trim();
+    const divisi = form.divisi.trim();
+    const jabatan = form.jabatan.trim();
+    const nik = form.nik.trim();
+    const nextErrors: EmployeeFormErrors = {};
 
-    setEmployees((currentEmployees) => [newEmployee, ...currentEmployees]);
-    handleCloseModal();
+    if (!namaLengkap) {
+      nextErrors.namaLengkap = "Nama lengkap wajib diisi";
+    }
+
+    if (!username) {
+      nextErrors.username = "Username wajib diisi";
+    }
+
+    if (!password) {
+      nextErrors.password = "Password wajib diisi";
+    }
+
+    if (!divisi) {
+      nextErrors.divisi = "Divisi wajib diisi";
+    }
+
+    if (!jabatan) {
+      nextErrors.jabatan = "Jabatan wajib diisi";
+    }
+
+    if (!nik) {
+      nextErrors.nik = "NIK wajib diisi";
+    }
+
+    setFormErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      return null;
+    }
+
+    return {
+      divisi,
+      jabatan,
+      namaLengkap,
+      nik,
+      password,
+      username,
+    };
   };
+
+  const handleSubmit = async () => {
+    const validatedForm = validateForm();
+
+    if (!validatedForm) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError(undefined);
+    setSuccessMessage(undefined);
+
+    try {
+      await createEmployee({
+        divisiName: validatedForm.divisi,
+        jabatanName: validatedForm.jabatan,
+        namaLengkap: validatedForm.namaLengkap,
+        nik: validatedForm.nik,
+        password: validatedForm.password,
+        username: validatedForm.username,
+      });
+
+      setSuccessMessage("Karyawan berhasil ditambahkan");
+      resetAddModal();
+      setSearchText("");
+      setSearchQuery("");
+      setPage(1);
+      refreshEmployeeList();
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Gagal menambahkan karyawan",
+      );
+      setForm((currentForm) => ({
+        ...currentForm,
+        password: "",
+      }));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isHydrated && role !== "hrd") {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#F4F6FA] px-6">
+        <Text className="text-center text-[22px] font-bold text-[#1A3C6E]">
+          Akses terbatas
+        </Text>
+        <Text className="mt-2 text-center text-[14px] font-medium leading-6 text-[#5C667A]">
+          Halaman karyawan hanya dapat diakses oleh akun HRD.
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <>
-      <ScrollView
+      <RefreshableScrollView
         className="flex-1 bg-[#F4F6FA]"
         contentContainerClassName="px-5 pb-32 pt-6"
+        isRefreshing={isLoadingEmployees}
+        onRefresh={refreshEmployeeList}
         showsVerticalScrollIndicator={false}
       >
-        <View
-          className="rounded-[16px] bg-[#1A3C6E] p-5"
-          style={shadows.card}
-        >
+        <View className="rounded-[16px] bg-[#1A3C6E] p-5" style={shadows.card}>
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center">
               <View className="mr-4 h-12 w-12 items-center justify-center rounded-full bg-white/15">
@@ -427,7 +656,7 @@ export default function HrdKaryawanScreen() {
                   Database Karyawan
                 </Text>
                 <Text className="mt-1 text-[28px] font-bold text-white">
-                  {employeeTotal.toLocaleString("en-US")}
+                  {employeeTotal.toLocaleString("id-ID")}
                 </Text>
               </View>
             </View>
@@ -447,12 +676,22 @@ export default function HrdKaryawanScreen() {
           </View>
         </View>
 
+        {successMessage ? (
+          <View className="mt-4 rounded-[12px] border border-[#BFE8CF] bg-[#EAF8F0] px-4 py-3">
+            <Text className="text-[14px] font-bold text-[#17824A]">
+              {successMessage}
+            </Text>
+          </View>
+        ) : null}
+
         <View className="mt-6 flex-row items-center rounded-[12px] border border-[#E5E7EB] bg-white px-4">
           <Search color="#6B7280" size={20} strokeWidth={2.4} />
           <TextInput
             className="h-12 flex-1 px-3 text-[15px] font-medium text-[#1A1A2E]"
+            onChangeText={setSearchText}
             placeholder="Cari username, divisi, atau NIK"
             placeholderTextColor="#8A94A6"
+            value={searchText}
           />
         </View>
 
@@ -461,23 +700,66 @@ export default function HrdKaryawanScreen() {
             <Text className="text-[20px] font-bold text-[#1A1A2E]">
               Daftar Karyawan
             </Text>
+            <Text className="mt-1 text-[13px] font-bold text-[#5C667A]">
+              {employeeTotal.toLocaleString("id-ID")} data
+            </Text>
           </View>
 
-          {employees.map((item, index) => (
-            <EmployeeRow
-              item={item}
-              key={item.id}
-              showDivider={index > 0}
-            />
-          ))}
+          {isLoadingEmployees ? (
+            <View className="items-center border-t border-[#E5E7EB] px-5 py-8">
+              <ActivityIndicator color="#1A3C6E" />
+              <Text className="mt-3 text-[14px] font-bold text-[#5C667A]">
+                Memuat data karyawan...
+              </Text>
+            </View>
+          ) : listError ? (
+            <View className="items-center border-t border-[#E5E7EB] px-5 py-8">
+              <Text className="text-center text-[14px] font-bold text-[#E74C3C]">
+                {listError}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                className="mt-4 h-11 flex-row items-center justify-center rounded-[12px] bg-[#D7E3FF] px-4"
+                onPress={refreshEmployeeList}
+              >
+                <RefreshCw color="#1A3C6E" size={18} strokeWidth={2.5} />
+                <Text className="ml-2 text-[14px] font-bold text-[#1A3C6E]">
+                  Muat ulang
+                </Text>
+              </Pressable>
+            </View>
+          ) : employees.length > 0 ? (
+            employees.map((item, index) => (
+              <EmployeeRow item={item} key={item.id} showDivider={index > 0} />
+            ))
+          ) : (
+            <View className="border-t border-[#E5E7EB] px-5 py-8">
+              <Text className="text-center text-[14px] font-bold text-[#5C667A]">
+                Belum ada data karyawan dari database.
+              </Text>
+            </View>
+          )}
         </View>
-      </ScrollView>
+
+        <PaginationControls
+          onPageChange={(nextPage) => {
+            setSuccessMessage(undefined);
+            setPage(nextPage);
+          }}
+          page={page}
+          pageSize={PAGE_SIZE}
+          totalItems={employeeTotal}
+        />
+      </RefreshableScrollView>
 
       <AddEmployeeModal
+        errors={formErrors}
         form={form}
+        isSubmitting={isSubmitting}
         onChange={handleChange}
         onClose={handleCloseModal}
         onSubmit={handleSubmit}
+        submitError={submitError}
         visible={isAddModalVisible}
       />
     </>

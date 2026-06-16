@@ -1,17 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 
 import { HeaderJadwal } from "@/components/jadwal/HeaderJadwal";
 import { RiwayatItem } from "@/components/rekap/RiwayatItem";
 import { StatMini } from "@/components/rekap/StatMini";
-import {
-  TimelineHari,
-  type TimelineHariItem,
-} from "@/components/rekap/TimelineHari";
 import { TotalKehadiran } from "@/components/rekap/TotalKehadiran";
 import { FilterButton } from "@/components/ui/FilterButton";
 import { FilterSheet, type FilterSection } from "@/components/ui/FilterSheet";
 import { PaginationControls } from "@/components/ui/PaginationControls";
+import { RefreshableScrollView } from "@/components/ui/RefreshableScrollView";
+import type { AttendanceStatusApi } from "@/services/attendanceService";
 import {
   getRekapBulanan,
   getRiwayatDetail,
@@ -21,90 +19,111 @@ import {
 
 const PAGE_SIZE = 10;
 
-type RekapTipeFilter = "semua" | RiwayatItemData["tipe"];
+type RekapTipeFilter = "semua" | AttendanceStatusApi;
 
 const TIPE_FILTER_OPTIONS: Array<{
   label: string;
   value: RekapTipeFilter;
 }> = [
   { label: "Semua Status", value: "semua" },
-  { label: "Hadir", value: "hadir" },
-  { label: "Terlambat", value: "terlambat" },
-  { label: "Izin", value: "izin" },
-  { label: "Alfa", value: "alfa" },
+  { label: "Hadir", value: "HADIR" },
+  { label: "Terlambat", value: "TERLAMBAT" },
+  { label: "Izin", value: "IZIN" },
+  { label: "Alfa", value: "ALFA" },
+  { label: "Belum Absen", value: "BELUM_ABSEN" },
 ];
 
-// TODO: ambil dari API.
-const BULAN_LIST = ["September 2025", "Oktober 2025", "November 2025"];
+function getMonthValue(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
 
-// TODO: ambil dari API.
-const TIMELINE_ITEMS: TimelineHariItem[] = [
-  { hari: "Sen", tanggal: 1, status: "hadir", aktif: false },
-  { hari: "Sel", tanggal: 2, status: "terlambat", aktif: false },
-  { hari: "Rab", tanggal: 3, status: "hadir", aktif: true },
-  { hari: "Kam", tanggal: 4, status: "hadir", aktif: false },
-  { hari: "Jum", tanggal: 5, status: "izin", aktif: false },
-  { hari: "Sab", tanggal: 6, status: "libur", aktif: false },
-];
+  return `${date.getFullYear()}-${month}`;
+}
+
+function getMonthLabel(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const date = new Date(year, (monthNumber || 1) - 1, 1);
+
+  return date.toLocaleDateString("id-ID", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function shiftMonth(month: string, offset: number) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const date = new Date(year, (monthNumber || 1) - 1 + offset, 1);
+
+  return getMonthValue(date);
+}
 
 export default function RekapScreen() {
-  const [bulanIndex, setBulanIndex] = useState(1);
+  const [month, setMonth] = useState(getMonthValue(new Date()));
   const [rekapBulanan, setRekapBulanan] = useState<RekapBulanan | null>(null);
   const [riwayatDetail, setRiwayatDetail] = useState<RiwayatItemData[]>([]);
+  const [riwayatTotal, setRiwayatTotal] = useState(0);
   const [tipeFilter, setTipeFilter] = useState<RekapTipeFilter>("semua");
   const [page, setPage] = useState(1);
   const [isFilterVisible, setIsFilterVisible] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>();
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((currentKey) => currentKey + 1);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
 
     async function fetchRekap() {
+      setIsLoading(true);
+      setErrorMessage(undefined);
+
       const [rekapResponse, riwayatResponse] = await Promise.all([
-        getRekapBulanan(),
-        getRiwayatDetail(),
+        getRekapBulanan(month),
+        getRiwayatDetail({
+          page,
+          pageSize: PAGE_SIZE,
+          status: tipeFilter === "semua" ? undefined : tipeFilter,
+        }),
       ]);
 
       if (isMounted) {
         setRekapBulanan(rekapResponse);
-        setRiwayatDetail(riwayatResponse);
-
-        const activeMonthIndex = BULAN_LIST.findIndex(
-          (bulan) => bulan === rekapResponse.bulan,
-        );
-
-        if (activeMonthIndex >= 0) {
-          setBulanIndex(activeMonthIndex);
-        }
+        setRiwayatDetail(riwayatResponse.items);
+        setRiwayatTotal(riwayatResponse.total);
+        setIsLoading(false);
       }
     }
 
-    fetchRekap();
+    fetchRekap().catch((error) => {
+      if (isMounted) {
+        setRekapBulanan(null);
+        setRiwayatDetail([]);
+        setRiwayatTotal(0);
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Gagal mengambil rekap absensi",
+        );
+        setIsLoading(false);
+      }
+    });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [month, page, refreshKey, tipeFilter]);
 
   const handlePrevMonth = () => {
-    setBulanIndex((currentIndex) => Math.max(currentIndex - 1, 0));
+    setMonth((currentMonth) => shiftMonth(currentMonth, -1));
+    setPage(1);
   };
 
   const handleNextMonth = () => {
-    setBulanIndex((currentIndex) =>
-      Math.min(currentIndex + 1, BULAN_LIST.length - 1),
-    );
+    setMonth((currentMonth) => shiftMonth(currentMonth, 1));
+    setPage(1);
   };
-
-  const filteredRiwayat = useMemo(() => {
-    return riwayatDetail.filter(
-      (item) => tipeFilter === "semua" || item.tipe === tipeFilter,
-    );
-  }, [riwayatDetail, tipeFilter]);
-
-  const paginatedRiwayat = useMemo(() => {
-    const startIndex = (page - 1) * PAGE_SIZE;
-    return filteredRiwayat.slice(startIndex, startIndex + PAGE_SIZE);
-  }, [filteredRiwayat, page]);
 
   const activeFilterCount = tipeFilter !== "semua" ? 1 : 0;
   const filterSections: FilterSection[] = [
@@ -128,13 +147,15 @@ export default function RekapScreen() {
 
   return (
     <>
-      <ScrollView
+      <RefreshableScrollView
         className="flex-1 bg-[#F4F6FA]"
         contentContainerClassName="px-5 pb-40 pt-6"
+        isRefreshing={isLoading}
+        onRefresh={handleRefresh}
         showsVerticalScrollIndicator={false}
       >
         <HeaderJadwal
-          bulan={BULAN_LIST[bulanIndex]}
+          bulan={getMonthLabel(month)}
           onNext={handleNextMonth}
           onPrev={handlePrevMonth}
         />
@@ -154,22 +175,13 @@ export default function RekapScreen() {
         </View>
 
         <View className="mt-8">
-          <Text className="text-[20px] font-bold text-[#1A1A2E]">
-            Timeline Oktober
-          </Text>
-          <View className="mt-4">
-            <TimelineHari items={TIMELINE_ITEMS} />
-          </View>
-        </View>
-
-        <View className="mt-8">
           <View className="flex-row items-center justify-between">
             <View>
               <Text className="text-[20px] font-bold text-[#1A1A2E]">
                 Riwayat Detail
               </Text>
               <Text className="mt-1 text-[13px] font-bold text-[#5C667A]">
-                {filteredRiwayat.length} data
+                {riwayatTotal} data
               </Text>
             </View>
             <FilterButton
@@ -181,8 +193,21 @@ export default function RekapScreen() {
           </View>
 
           <View className="mt-4">
-            {paginatedRiwayat.length > 0 ? (
-              paginatedRiwayat.map((item, index) => (
+            {isLoading ? (
+              <View className="items-center rounded-[16px] bg-white p-5">
+                <ActivityIndicator color="#1A3C6E" />
+                <Text className="mt-3 text-center text-[14px] font-bold text-[#5C667A]">
+                  Memuat riwayat absensi...
+                </Text>
+              </View>
+            ) : errorMessage ? (
+              <View className="rounded-[16px] bg-white p-5">
+                <Text className="text-center text-[14px] font-bold text-[#E74C3C]">
+                  {errorMessage}
+                </Text>
+              </View>
+            ) : riwayatDetail.length > 0 ? (
+              riwayatDetail.map((item, index) => (
                 <View className={index === 0 ? "" : "mt-4"} key={item.id}>
                   <RiwayatItem item={item} />
                 </View>
@@ -199,11 +224,11 @@ export default function RekapScreen() {
               onPageChange={setPage}
               page={page}
               pageSize={PAGE_SIZE}
-              totalItems={filteredRiwayat.length}
+              totalItems={riwayatTotal}
             />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
 
       <FilterSheet
         description="Saring riwayat absensi berdasarkan status kehadiran."

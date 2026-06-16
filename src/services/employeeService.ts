@@ -32,13 +32,21 @@ export type CreatedEmployee = {
   namaLengkap?: string;
   name?: string;
   nik?: string;
+  photoUri?: string | null;
   photoUrl?: string | null;
   status?: string | null;
   updatedAt?: string;
   username?: string;
   user?: {
+    divisi?: EmployeeReference | string | null;
     id?: string;
     isActive?: boolean;
+    jabatan?: EmployeeReference | string | null;
+    name?: string;
+    namaLengkap?: string;
+    nik?: string;
+    photoUri?: string | null;
+    photoUrl?: string | null;
     role?: string;
     username?: string;
   } | null;

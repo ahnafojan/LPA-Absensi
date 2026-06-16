@@ -5,6 +5,11 @@ import {
   UsersRound,
 } from "lucide-react-native";
 import {
+  getEmployeeDisplayName,
+  getEmployeeDivisionLabel,
+  getEmployeePhotoUri,
+} from "@/components/ui/employeeDataUtils";
+import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
@@ -13,6 +18,8 @@ import {
 } from "react-native";
 
 import { RefreshableScrollView } from "@/components/ui/RefreshableScrollView";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { getUserInitials } from "@/components/ui/userAvatarUtils";
 import {
   getRealtimeAttendance,
   getTodaySummary,
@@ -20,6 +27,7 @@ import {
   type TodaySummary,
 } from "@/services/attendanceService";
 import { getEmployees } from "@/services/employeeService";
+import { useAuthStore } from "@/store/authStore";
 import { shadows } from "@/styles/shadows";
 
 const TODAY = new Date().toLocaleDateString("id-ID", {
@@ -36,6 +44,7 @@ type AttendanceStatus = "Hadir" | "Terlambat" | "Izin" | "Alfa" | "Belum Absen";
 type AttendanceItem = {
   id: string;
   initials: string;
+  photoUri?: string | null;
   name: string;
   unit: string;
   status: AttendanceStatus;
@@ -117,16 +126,6 @@ function getStatusStyle(status: AttendanceStatus) {
   };
 }
 
-function getInitials(name: string) {
-  return name
-    .split(/[.\s_-]/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
-
 function getStatusLabel(status?: AttendanceRecord["status"]): AttendanceStatus {
   if (status === "TERLAMBAT") {
     return "Terlambat";
@@ -164,16 +163,17 @@ function getAvatarColor(status: AttendanceStatus) {
 }
 
 function toAttendanceItem(record: AttendanceRecord, index: number): AttendanceItem {
-  const name = record.employee?.namaLengkap?.trim() || "Tanpa Nama";
+  const name = getEmployeeDisplayName(record.employee);
   const status = getStatusLabel(record.status);
 
   return {
     avatarColor: getAvatarColor(status),
     id: record.id || record.employee?.id || `attendance-${index}`,
-    initials: getInitials(name),
+    initials: getUserInitials(name),
     name,
+    photoUri: getEmployeePhotoUri(record.employee),
     status,
-    unit: record.employee?.divisi?.name || "-",
+    unit: getEmployeeDivisionLabel(record.employee),
   };
 }
 
@@ -285,14 +285,11 @@ function AttendanceRow({
       className="flex-row items-center px-4 py-4"
       style={showDivider ? styles.rowDivider : undefined}
     >
-      <View
-        className="h-[52px] w-[52px] items-center justify-center rounded-[16px]"
-        style={{ backgroundColor: item.avatarColor }}
-      >
-        <Text className="text-[16px] font-bold text-white">
-          {item.initials}
-        </Text>
-      </View>
+      <UserAvatar
+        backgroundColor={item.avatarColor}
+        imageUri={item.photoUri}
+        initials={item.initials}
+      />
 
       <View className="mx-4 flex-1">
         <Text className="text-[16px] font-semibold text-[#1A1A2E]">
@@ -319,6 +316,7 @@ function AttendanceRow({
 }
 
 export default function HrdDashboardScreen() {
+  const profileVersion = useAuthStore((state) => state.profileVersion);
   const [employeeTotal, setEmployeeTotal] = useState(0);
   const [todaySummary, setTodaySummary] =
     useState<TodaySummary>(EMPTY_SUMMARY);
@@ -380,7 +378,7 @@ export default function HrdDashboardScreen() {
     return () => {
       isActive = false;
     };
-  }, [refreshKey]);
+  }, [profileVersion, refreshKey]);
 
   return (
     <RefreshableScrollView

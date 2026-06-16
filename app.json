@@ -36,6 +36,13 @@
           }
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Aplikasi membutuhkan akses kamera untuk mengambil foto profil.",
+          "photosPermission": "Aplikasi membutuhkan akses galeri untuk mengganti foto profil."
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {

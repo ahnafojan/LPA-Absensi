@@ -19,8 +19,16 @@ import {
   View,
 } from "react-native";
 
+import {
+  getEmployeeDisplayName,
+  getEmployeeDivisionLabel,
+  getEmployeeNikLabel,
+  getEmployeePhotoUri,
+} from "@/components/ui/employeeDataUtils";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { RefreshableScrollView } from "@/components/ui/RefreshableScrollView";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { getUserInitials } from "@/components/ui/userAvatarUtils";
 import {
   getRealtimeAttendance,
   getTodaySummary,
@@ -28,6 +36,7 @@ import {
   type AttendanceStatusApi,
   type TodaySummary,
 } from "@/services/attendanceService";
+import { useAuthStore } from "@/store/authStore";
 import { shadows } from "@/styles/shadows";
 
 type AttendanceStatus = "Hadir" | "Terlambat" | "Izin" | "Alfa" | "Belum Absen";
@@ -36,6 +45,7 @@ type AttendanceFilter = "Semua" | AttendanceStatus;
 type AttendanceItem = {
   id: string;
   initials: string;
+  photoUri?: string | null;
   name: string;
   nik: string;
   unit: string;
@@ -104,16 +114,6 @@ function getStatusStyle(status: AttendanceStatus) {
     backgroundColor: "rgba(26, 60, 110, 0.08)",
     color: "#5C667A",
   };
-}
-
-function getInitials(name: string) {
-  return name
-    .split(/[.\s_-]/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 }
 
 function getStatusLabel(status?: AttendanceStatusApi): AttendanceStatus {
@@ -198,19 +198,20 @@ function formatTime(value?: string | null) {
 }
 
 function toAttendanceItem(record: AttendanceRecord, index: number): AttendanceItem {
-  const name = record.employee?.namaLengkap?.trim() || "Tanpa Nama";
+  const name = getEmployeeDisplayName(record.employee);
   const status = getStatusLabel(record.status);
 
   return {
     avatarColor: getAvatarColor(status),
     checkIn: formatTime(record.checkInAt),
     id: record.id || record.employee?.id || `attendance-${index}`,
-    initials: getInitials(name),
+    initials: getUserInitials(name),
     name,
-    nik: record.employee?.nik || "-",
+    nik: getEmployeeNikLabel(record.employee),
+    photoUri: getEmployeePhotoUri(record.employee),
     shift: record.shift?.name || "-",
     status,
-    unit: record.employee?.divisi?.name || "-",
+    unit: getEmployeeDivisionLabel(record.employee),
   };
 }
 
@@ -220,14 +221,11 @@ function AttendanceRow({ item }: { item: AttendanceItem }) {
   return (
     <View className="rounded-[16px] bg-white p-4" style={shadows.card}>
       <View className="flex-row items-center">
-        <View
-          className="h-[52px] w-[52px] items-center justify-center rounded-full"
-          style={{ backgroundColor: item.avatarColor }}
-        >
-          <Text className="text-[16px] font-bold text-white">
-            {item.initials}
-          </Text>
-        </View>
+        <UserAvatar
+          backgroundColor={item.avatarColor}
+          imageUri={item.photoUri}
+          initials={item.initials}
+        />
 
         <View className="mx-4 flex-1">
           <Text className="text-[16px] font-bold text-[#1A1A2E]">
@@ -299,6 +297,7 @@ function SummaryMetric({
 }
 
 export default function HrdKehadiranScreen() {
+  const profileVersion = useAuthStore((state) => state.profileVersion);
   const [activeFilter, setActiveFilter] = useState<AttendanceFilter>("Semua");
   const [searchText, setSearchText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -375,7 +374,7 @@ export default function HrdKehadiranScreen() {
     return () => {
       isActive = false;
     };
-  }, [activeFilter, page, refreshKey, searchQuery]);
+  }, [activeFilter, page, profileVersion, refreshKey, searchQuery]);
 
   const monitoredTotal =
     summary.hadir +

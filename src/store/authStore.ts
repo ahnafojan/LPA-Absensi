@@ -20,6 +20,7 @@ interface AuthState {
   isAuthenticated: boolean;
   isHydrated: boolean;
   isInitializing: boolean;
+  profileVersion: number;
   refreshToken: string | null;
   role: AuthRole | null;
   token: string | null;
@@ -39,6 +40,7 @@ export interface AuthStore extends AuthState, AuthActions {}
 
 const emptyAuthState = {
   isAuthenticated: false,
+  profileVersion: 0,
   refreshToken: null,
   role: null,
   token: null,
@@ -109,6 +111,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         ...getAuthenticatedState(nextSession),
         isHydrated: true,
         isInitializing: false,
+        profileVersion: get().profileVersion + 1,
       });
     } catch {
       await clearAuthSession();
@@ -170,6 +173,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       ...getAuthenticatedState(auth),
       isHydrated: true,
       isInitializing: false,
+      profileVersion: get().profileVersion + 1,
     });
   },
   updateCurrentUser: async (currentUser) => {
@@ -191,6 +195,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       ...getAuthenticatedState(nextSession),
       isHydrated: true,
       isInitializing: false,
+      profileVersion: state.profileVersion + 1,
     });
   },
 }));

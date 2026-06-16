@@ -27,6 +27,26 @@ export interface CurrentUserResponse {
   user: AuthUser;
 }
 
+export type UpdateCurrentUserProfilePayload = {
+  divisi?: string;
+  jabatan?: string;
+  name: string;
+  nik?: string;
+  username: string;
+};
+
+export type UploadCurrentUserPhotoPayload = {
+  name: string;
+  type: string;
+  uri: string;
+};
+
+export type ChangePasswordPayload = {
+  confirmPassword: string;
+  currentPassword: string;
+  newPassword: string;
+};
+
 export interface RefreshTokenResponse {
   refreshToken: string;
   token: string;
@@ -54,6 +74,10 @@ type CurrentUserPayload = {
 type RefreshTokenPayload = {
   refreshToken?: unknown;
   token?: unknown;
+};
+
+type ChangePasswordResponsePayload = {
+  changed?: unknown;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -167,6 +191,34 @@ function normalizeCurrentUserPayload(
   };
 }
 
+function normalizeProfileMutationPayload(
+  payload: unknown,
+  fallbackUser?: AuthUser | null,
+  fallbackRole?: AuthRole | null,
+): CurrentUserResponse {
+  if (!isRecord(payload)) {
+    throw new ApiRequestError("Data profil dari server tidak valid");
+  }
+
+  if (isRecord(payload.user) || "username" in payload || "name" in payload) {
+    return normalizeCurrentUserPayload(payload);
+  }
+
+  if ("photoUri" in payload && fallbackUser) {
+    const photoUri = payload.photoUri;
+
+    return {
+      role: fallbackRole ?? undefined,
+      user: {
+        ...fallbackUser,
+        photoUri: typeof photoUri === "string" ? photoUri : null,
+      },
+    };
+  }
+
+  throw new ApiRequestError("Data profil dari server tidak valid");
+}
+
 function normalizeRefreshTokenPayload(
   payload: RefreshTokenPayload,
   currentRefreshToken: string,
@@ -219,6 +271,89 @@ export async function getCurrentUserService(): Promise<CurrentUserResponse> {
     );
   } catch (error) {
     throw toApiError(error, "Gagal mengambil profil user");
+  }
+}
+
+export async function updateCurrentUserProfileService(
+  payload: UpdateCurrentUserProfilePayload,
+): Promise<CurrentUserResponse> {
+  try {
+    const response = await apiClient.patch<ApiEnvelope<CurrentUserPayload>>(
+      "/auth/me",
+      payload,
+    );
+
+    return normalizeCurrentUserPayload(
+      unwrapApiData(response.data, "Gagal memperbarui profil"),
+    );
+  } catch (error) {
+    throw toApiError(error, "Gagal memperbarui profil");
+  }
+}
+
+export async function uploadCurrentUserPhotoService(
+  payload: UploadCurrentUserPhotoPayload,
+  fallbackUser?: AuthUser | null,
+  fallbackRole?: AuthRole | null,
+): Promise<CurrentUserResponse> {
+  try {
+    const formData = new FormData();
+
+    formData.append("photo", payload as unknown as Blob);
+
+    const response = await apiClient.post<ApiEnvelope<unknown>>(
+      "/auth/me/photo",
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      },
+    );
+
+    return normalizeProfileMutationPayload(
+      unwrapApiData(response.data, "Gagal mengunggah foto profil"),
+      fallbackUser,
+      fallbackRole,
+    );
+  } catch (error) {
+    throw toApiError(error, "Gagal mengunggah foto profil");
+  }
+}
+
+export async function deleteCurrentUserPhotoService(
+  fallbackUser?: AuthUser | null,
+  fallbackRole?: AuthRole | null,
+): Promise<CurrentUserResponse> {
+  try {
+    const response =
+      await apiClient.delete<ApiEnvelope<unknown>>("/auth/me/photo");
+
+    return normalizeProfileMutationPayload(
+      unwrapApiData(response.data, "Gagal menghapus foto profil"),
+      fallbackUser,
+      fallbackRole,
+    );
+  } catch (error) {
+    throw toApiError(error, "Gagal menghapus foto profil");
+  }
+}
+
+export async function changeCurrentUserPasswordService(
+  payload: ChangePasswordPayload,
+): Promise<boolean> {
+  try {
+    const response = await apiClient.patch<
+      ApiEnvelope<ChangePasswordResponsePayload>
+    >("/auth/me/password", payload);
+    const responsePayload = unwrapApiData(
+      response.data,
+      "Gagal memperbarui password",
+    );
+
+    return responsePayload.changed === true;
+  } catch (error) {
+    throw toApiError(error, "Gagal memperbarui password");
   }
 }
 

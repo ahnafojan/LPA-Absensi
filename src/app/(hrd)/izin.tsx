@@ -20,6 +20,11 @@ import {
   View,
 } from "react-native";
 
+import {
+  getEmployeeDisplayName,
+  getEmployeeDivisionLabel,
+  getEmployeeNikLabel,
+} from "@/components/ui/employeeDataUtils";
 import { FilterButton } from "@/components/ui/FilterButton";
 import { FilterSheet, type FilterSection } from "@/components/ui/FilterSheet";
 import { PaginationControls } from "@/components/ui/PaginationControls";
@@ -33,6 +38,7 @@ import {
   type HrdIzinSummary,
   type StatusIzin,
 } from "@/services/izinService";
+import { useAuthStore } from "@/store/authStore";
 import { shadows } from "@/styles/shadows";
 
 const PAGE_SIZE = 10;
@@ -149,19 +155,22 @@ function RequestCard({
 }) {
   const isPending = item.status === "menunggu";
   const statusStyle = getStatusStyle(item.status);
+  const employeeName = getEmployeeDisplayName(item.employee);
+  const employeeDivision = getEmployeeDivisionLabel(item.employee);
+  const employeeNik = getEmployeeNikLabel(item.employee);
 
   return (
     <View className="rounded-[16px] bg-white p-5" style={shadows.card}>
       <View className="flex-row items-start justify-between">
         <View className="flex-1 pr-4">
           <Text className="text-[17px] font-bold text-[#1A1A2E]">
-            {item.employee.namaLengkap || "Tanpa Nama"}
+            {employeeName}
           </Text>
           <Text className="mt-1 text-[14px] font-medium text-[#5C667A]">
-            {item.employee.divisi?.name ?? "-"}
+            {employeeDivision}
           </Text>
           <Text className="mt-1 text-[12px] font-bold uppercase text-[#8A94A6]">
-            NIK {item.employee.nik || "-"}
+            NIK {employeeNik}
           </Text>
         </View>
 
@@ -260,7 +269,7 @@ function RejectModal({
           <Text style={styles.rejectTitle}>Tolak Pengajuan</Text>
           <Text style={styles.rejectDescription}>
             {target
-              ? `Tambahkan alasan penolakan untuk ${target.employee.namaLengkap}.`
+              ? `Tambahkan alasan penolakan untuk ${getEmployeeDisplayName(target.employee)}.`
               : "Tambahkan alasan penolakan."}
           </Text>
 
@@ -308,6 +317,7 @@ function RejectModal({
 }
 
 export default function HrdIzinScreen() {
+  const profileVersion = useAuthStore((state) => state.profileVersion);
   const [summary, setSummary] = useState<HrdIzinSummary | null>(null);
   const [requests, setRequests] = useState<HrdIzinItem[]>([]);
   const [requestTotal, setRequestTotal] = useState(0);
@@ -390,7 +400,7 @@ export default function HrdIzinScreen() {
     return () => {
       isActive = false;
     };
-  }, [page, refreshKey, searchQuery, statusFilter]);
+  }, [page, profileVersion, refreshKey, searchQuery, statusFilter]);
 
   const summaryItems = useMemo<SummaryCardData[]>(
     () => [
@@ -450,7 +460,7 @@ export default function HrdIzinScreen() {
   const handleApprove = (item: HrdIzinItem) => {
     Alert.alert(
       "Setujui izin",
-      `Setujui pengajuan ${item.employee.namaLengkap}?`,
+      `Setujui pengajuan ${getEmployeeDisplayName(item.employee)}?`,
       [
         {
           style: "cancel",

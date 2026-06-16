@@ -26,14 +26,34 @@ export type AttendanceEmployee = {
   divisi?: {
     id?: string;
     name?: string;
-  } | null;
+  } | string | null;
   id?: string;
   jabatan?: {
     id?: string;
     name?: string;
-  } | null;
+  } | string | null;
+  name?: string;
   namaLengkap?: string;
   nik?: string;
+  photoUri?: string | null;
+  photoUrl?: string | null;
+  username?: string;
+  user?: {
+    divisi?: {
+      id?: string;
+      name?: string;
+    } | string | null;
+    jabatan?: {
+      id?: string;
+      name?: string;
+    } | string | null;
+    name?: string;
+    namaLengkap?: string;
+    nik?: string;
+    photoUri?: string | null;
+    photoUrl?: string | null;
+    username?: string;
+  } | null;
 };
 
 export type AttendanceShift = {

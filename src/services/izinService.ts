@@ -63,12 +63,33 @@ export type HrdIzinItem = IzinItem & {
   approvedAt?: string | null;
   createdAt: string;
   employee: {
-    id: string;
-    namaLengkap: string;
-    nik: string;
     divisi?: {
       name?: string;
+    } | string | null;
+    id: string;
+    jabatan?: {
+      name?: string;
+    } | string | null;
+    name?: string;
+    namaLengkap: string;
+    nik: string;
+    photoUri?: string | null;
+    photoUrl?: string | null;
+    user?: {
+      divisi?: {
+        name?: string;
+      } | string | null;
+      jabatan?: {
+        name?: string;
+      } | string | null;
+      name?: string;
+      namaLengkap?: string;
+      nik?: string;
+      photoUri?: string | null;
+      photoUrl?: string | null;
+      username?: string;
     } | null;
+    username?: string;
   };
 };
 

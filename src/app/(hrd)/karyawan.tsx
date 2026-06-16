@@ -25,8 +25,18 @@ import {
   View,
 } from "react-native";
 
+import {
+  getEmployeeDisplayName,
+  getEmployeeDivisionLabel,
+  getEmployeeJobTitleLabel,
+  getEmployeeNikLabel,
+  getEmployeePhotoUri,
+  getEmployeeUsernameLabel,
+} from "@/components/ui/employeeDataUtils";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { RefreshableScrollView } from "@/components/ui/RefreshableScrollView";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { getUserInitials } from "@/components/ui/userAvatarUtils";
 import {
   createEmployee,
   getEmployees,
@@ -40,6 +50,7 @@ type EmployeeStatus = "Aktif" | "Cuti" | "Perlu Review";
 type EmployeeItem = {
   id: string;
   initials: string;
+  photoUri?: string | null;
   name: string;
   divisi: string;
   jabatan: string;
@@ -107,42 +118,24 @@ function getStatusLabel(status?: string): EmployeeStatus {
   return "Perlu Review";
 }
 
-function getInitials(name: string) {
-  return name
-    .split(/[.\s_-]/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
-
-function getReferenceName(value: CreatedEmployee["divisi"]) {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  return value?.name ?? "";
-}
-
 function toEmployeeItem(employee: CreatedEmployee, index = 0): EmployeeItem {
-  const name =
-    employee.namaLengkap?.trim() || employee.name?.trim() || "Tanpa Nama";
+  const name = getEmployeeDisplayName(employee);
 
   return {
-    divisi: getReferenceName(employee.divisi) || "-",
+    divisi: getEmployeeDivisionLabel(employee),
     id:
       employee.id ||
       employee.user?.id ||
       employee.nik ||
       employee.username ||
       `emp-${Date.now()}-${index}`,
-    initials: getInitials(name),
-    jabatan: getReferenceName(employee.jabatan) || "-",
+    initials: getUserInitials(name),
+    jabatan: getEmployeeJobTitleLabel(employee),
     name,
-    nik: employee.nik || "-",
+    nik: getEmployeeNikLabel(employee),
+    photoUri: getEmployeePhotoUri(employee),
     status: getStatusLabel(employee.status ?? undefined),
-    username: employee.user?.username || employee.username || "-",
+    username: getEmployeeUsernameLabel(employee),
   };
 }
 
@@ -384,11 +377,11 @@ function EmployeeRow({
       className="flex-row items-center px-4 py-4"
       style={showDivider ? styles.rowDivider : undefined}
     >
-      <View className="h-[52px] w-[52px] items-center justify-center rounded-full bg-[#1A3C6E]">
-        <Text className="text-[16px] font-bold text-white">
-          {item.initials}
-        </Text>
-      </View>
+      <UserAvatar
+        backgroundColor="#1A3C6E"
+        imageUri={item.photoUri}
+        initials={item.initials}
+      />
 
       <View className="mx-4 flex-1">
         <Text className="text-[16px] font-bold text-[#1A1A2E]">
@@ -419,6 +412,7 @@ function EmployeeRow({
 
 export default function HrdKaryawanScreen() {
   const isHydrated = useAuthStore((state) => state.isHydrated);
+  const profileVersion = useAuthStore((state) => state.profileVersion);
   const role = useAuthStore((state) => state.role);
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [employeeTotal, setEmployeeTotal] = useState(0);
@@ -498,7 +492,7 @@ export default function HrdKaryawanScreen() {
     return () => {
       isActive = false;
     };
-  }, [isHydrated, page, reloadKey, role, searchQuery]);
+  }, [isHydrated, page, profileVersion, reloadKey, role, searchQuery]);
 
   const handleChange = (field: keyof EmployeeFormState, value: string) => {
     setSubmitError(undefined);
